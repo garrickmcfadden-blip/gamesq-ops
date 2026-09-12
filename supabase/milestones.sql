@@ -21,6 +21,10 @@ alter table matter_milestones add column if not exists adjuster_notice_2_week_at
 alter table matter_milestones add column if not exists adjuster_notice_30_day_at timestamptz;
 alter table matter_milestones add column if not exists adjuster_notice_60_day_at timestamptz;
 alter table matter_milestones add column if not exists adjuster_notice_90_day_at timestamptz;
+alter table matter_milestones add column if not exists medical_records_complete boolean not null default false;
+alter table matter_milestones add column if not exists medical_records_complete_at timestamptz;
+alter table matter_milestones add column if not exists medical_bills_complete boolean not null default false;
+alter table matter_milestones add column if not exists medical_bills_complete_at timestamptz;
 
 create index if not exists idx_matter_milestones_retainer_signed_at on matter_milestones(retainer_signed_at);
 create index if not exists idx_matter_milestones_demand_sent_at on matter_milestones(demand_sent_at);

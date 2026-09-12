@@ -255,6 +255,10 @@ export async function upsertMatterMilestoneRecord(matterId: string, updates: Par
   if (updates.retainerSignedAt !== undefined) payload.retainer_signed_at = updates.retainerSignedAt || null;
   if (updates.recordsFirstOrderedAt !== undefined) payload.records_first_ordered_at = updates.recordsFirstOrderedAt || null;
   if (updates.recordsReceivedAt !== undefined) payload.records_received_at = updates.recordsReceivedAt || null;
+  if (updates.medicalRecordsComplete !== undefined) payload.medical_records_complete = updates.medicalRecordsComplete;
+  if (updates.medicalRecordsCompleteAt !== undefined) payload.medical_records_complete_at = updates.medicalRecordsCompleteAt || null;
+  if (updates.medicalBillsComplete !== undefined) payload.medical_bills_complete = updates.medicalBillsComplete;
+  if (updates.medicalBillsCompleteAt !== undefined) payload.medical_bills_complete_at = updates.medicalBillsCompleteAt || null;
   if (updates.demandSentAt !== undefined) payload.demand_sent_at = updates.demandSentAt || null;
   if (updates.firstOfferAt !== undefined) payload.first_offer_at = updates.firstOfferAt || null;
   if (updates.defendantAnswerReceivedAt !== undefined) payload.defendant_answer_received_at = updates.defendantAnswerReceivedAt || null;
@@ -291,6 +295,10 @@ export async function fetchMatterMilestones(): Promise<MatterMilestone[]> {
     retainerSignedAt: row.retainer_signed_at ?? undefined,
     recordsFirstOrderedAt: row.records_first_ordered_at ?? undefined,
     recordsReceivedAt: row.records_received_at ?? undefined,
+    medicalRecordsComplete: row.medical_records_complete ?? false,
+    medicalRecordsCompleteAt: row.medical_records_complete_at ?? undefined,
+    medicalBillsComplete: row.medical_bills_complete ?? false,
+    medicalBillsCompleteAt: row.medical_bills_complete_at ?? undefined,
     demandSentAt: row.demand_sent_at ?? undefined,
     firstOfferAt: row.first_offer_at ?? undefined,
     defendantAnswerReceivedAt: row.defendant_answer_received_at ?? undefined,

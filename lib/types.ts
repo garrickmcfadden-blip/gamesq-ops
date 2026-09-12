@@ -102,6 +102,10 @@ export interface MatterMilestone {
   retainerSignedAt?: string;
   recordsFirstOrderedAt?: string;
   recordsReceivedAt?: string;
+  medicalRecordsComplete?: boolean;
+  medicalRecordsCompleteAt?: string;
+  medicalBillsComplete?: boolean;
+  medicalBillsCompleteAt?: string;
   demandSentAt?: string;
   firstOfferAt?: string;
   defendantAnswerReceivedAt?: string;
