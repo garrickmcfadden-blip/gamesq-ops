@@ -155,14 +155,20 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       }
     },
     updateMatterMilestone: async (matterId, updates) => {
+      // Date inputs send undefined when cleared. Preserve that intent as an
+      // empty value so the database layer writes NULL instead of retaining the
+      // prior milestone date.
+      const normalizedUpdates = Object.fromEntries(
+        Object.entries(updates).map(([key, value]) => [key, value === undefined ? '' : value]),
+      ) as Partial<MatterMilestone>;
       setMilestones((current) => {
         const existing = current.find((m) => m.matterId === matterId);
-        if (existing) return current.map((m) => m.matterId === matterId ? { ...m, ...updates } : m);
-        return [...current, { matterId, ...updates }];
+        if (existing) return current.map((m) => m.matterId === matterId ? { ...m, ...normalizedUpdates } : m);
+        return [...current, { matterId, ...normalizedUpdates }];
       });
       pulseStatus({ type: 'saving', message: 'Saving milestone…' });
       try {
-        await upsertMatterMilestoneRecord(matterId, updates);
+        await upsertMatterMilestoneRecord(matterId, normalizedUpdates);
         pulseStatus({ type: 'success', message: 'Milestone saved.' });
       } catch {
         void refreshData();
