@@ -132,7 +132,7 @@ export async function createTaskRecord(task: Omit<Task, 'id'>) {
     matter_id: task.matterId,
     title: task.title,
     owner: task.owner,
-    due_at: task.due,
+    due_at: task.due === 'No due date' ? null : task.due,
     priority: task.priority,
     status: task.status,
   });

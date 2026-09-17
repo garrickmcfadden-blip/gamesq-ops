@@ -97,7 +97,7 @@ function formatTaskDue(value: string) {
 
 function dateTimeFormParts(value?: string) {
   const parsed = parseDateLike(value);
-  if (!parsed) return { date: new Date().toISOString().slice(0, 10), time: '' };
+  if (!parsed) return { date: '', time: '' };
   const year = parsed.getFullYear();
   const month = String(parsed.getMonth() + 1).padStart(2, '0');
   const day = String(parsed.getDate()).padStart(2, '0');
@@ -159,19 +159,19 @@ export function MissionControl() {
   const [showNewMatter, setShowNewMatter] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskOwner, setNewTaskOwner] = useState('Garrick');
-  const [newTaskDue, setNewTaskDue] = useState(() => new Date().toISOString().slice(0, 10));
+  const [newTaskDue, setNewTaskDue] = useState('');
   const [newTaskTime, setNewTaskTime] = useState('');
   const [queueTaskMatterId, setQueueTaskMatterId] = useState('');
   const [queueTaskTitle, setQueueTaskTitle] = useState('');
   const [queueTaskOwner, setQueueTaskOwner] = useState('Garrick');
-  const [queueTaskDue, setQueueTaskDue] = useState(() => new Date().toISOString().slice(0, 10));
+  const [queueTaskDue, setQueueTaskDue] = useState('');
   const [matterForm, setMatterForm] = useState<{ title: string; client: string; stage: Stage; priority: Matter['priority']; status: string; owner: string; nextAction: string; blocker: string; projectedValue: string; incidentDate: string; statute: string; claimNumber: string; adjusterName: string; adjusterPhone: string; }>({ title: '', client: '', stage: 'Intake', priority: 'medium', status: '', owner: 'Garrick', nextAction: '', blocker: '', projectedValue: '', incidentDate: '', statute: '', claimNumber: '', adjusterName: '', adjusterPhone: '' });
   const [contactForm, setContactForm] = useState({ name: '', role: 'client' as Contact['role'], phone: '', email: '' });
   const [waitingForm, setWaitingForm] = useState({ subject: '', waitingOn: '', age: '', next: '' });
   const [activityForm, setActivityForm] = useState({ type: 'note' as ActivityItem['type'], summary: '' });
   const [moneyForm, setMoneyForm] = useState({ status: '', amount: '', next: '' });
   const [noteBody, setNoteBody] = useState('');
-  const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: new Date().toISOString().slice(0, 10), time: '' });
+  const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: '', time: '' });
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingWaitingId, setEditingWaitingId] = useState<string | null>(null);
   const [editingMoneyId, setEditingMoneyId] = useState<string | null>(null);
@@ -321,7 +321,7 @@ export function MissionControl() {
 
   function submitTask() {
     if (!selectedMatter || !newTaskTitle.trim()) return;
-    const due = newTaskTime ? `${newTaskDue}T${newTaskTime}:00` : `${newTaskDue}T09:00:00`;
+    const due = newTaskDue ? (newTaskTime ? `${newTaskDue}T${newTaskTime}:00` : `${newTaskDue}T09:00:00`) : 'No due date';
     createTask({ matterId: selectedMatter.id, title: newTaskTitle.trim(), owner: newTaskOwner, due, priority: 'medium', status: 'open' });
     setNewTaskTitle('');
     setNewTaskTime('');
@@ -330,7 +330,8 @@ export function MissionControl() {
   function submitQueueTask() {
     const matterId = queueTaskMatterId || selectedMatter?.id;
     if (!matterId || !queueTaskTitle.trim()) return;
-    createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due: `${queueTaskDue}T09:00:00`, priority: 'medium', status: 'open' });
+    const due = queueTaskDue ? `${queueTaskDue}T09:00:00` : 'No due date';
+    createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' });
     setQueueTaskTitle('');
   }
 
@@ -343,14 +344,14 @@ export function MissionControl() {
 
   function submitEvent() {
     if (!eventForm.title.trim()) return;
-    const startsAt = eventForm.time ? `${eventForm.date}T${eventForm.time}:00` : `${eventForm.date}T09:00:00`;
+    const startsAt = eventForm.date ? (eventForm.time ? `${eventForm.date}T${eventForm.time}:00` : `${eventForm.date}T09:00:00`) : undefined;
     if (editingEventId) {
       updateEvent(editingEventId, { title: eventForm.title, kind: eventForm.kind, startsAt });
       setEditingEventId(null);
     } else {
       createEvent({ matterId: selectedMatter?.id, title: eventForm.title, kind: eventForm.kind, startsAt });
     }
-    setEventForm({ title: '', kind: 'Event', date: new Date().toISOString().slice(0, 10), time: '' });
+    setEventForm({ title: '', kind: 'Event', date: '', time: '' });
   }
 
   function askConfirm(title: string, message: string, action: () => void) {
@@ -594,7 +595,7 @@ export function MissionControl() {
                   <input type="date" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
                   <input type="time" value={eventForm.time} onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
                 </div>
-                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: new Date().toISOString().slice(0, 10), time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
+                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
               </div>
             </Card>
           </div>
