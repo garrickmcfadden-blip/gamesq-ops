@@ -1,6 +1,10 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Image from 'next/image';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { useMatterDestinationFocus } from '@/lib/use-matter-destination-focus';
+import { useWaitingEditorCancel } from '@/lib/use-waiting-editor-cancel';
 import { buildKpis, buildLitigationDeadlines, buildSourceKpis, buildWarnings, matterTiming } from '@/lib/kpi';
 import { KPIThresholds } from '@/lib/settings';
 import { SaveStatusBanner } from '@/components/save-status';
@@ -36,7 +40,7 @@ function severityClasses(severity: string) {
 
 function Card({ title, subtitle, children, className = '' }: { title: string; subtitle?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-gam-blue/10 bg-white/80 p-5 shadow-glow backdrop-blur ${className}`}>
+    <section className={`workspace-card rounded-2xl border border-gam-blue/10 bg-white/80 p-5 shadow-glow backdrop-blur ${className}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold uppercase tracking-[0.24em] text-gam-blue">{title}</h2>
@@ -150,7 +154,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 }
 
 export function MissionControl() {
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave } = useMissionControl();
   const [activeView, setActiveView] = useState<'queue' | 'mission' | 'directory'>('queue');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<'all' | Stage>('all');
@@ -177,6 +181,11 @@ export function MissionControl() {
   const [editingMoneyId, setEditingMoneyId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void } | null>(null);
+  const requestMatterFocus = useMatterDestinationFocus(activeView);
+  const waitingEditor = useWaitingEditorCancel(editingWaitingId, () => {
+    setEditingWaitingId(null);
+    setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' });
+  });
 
   const filteredMatters = useMemo(() => matters.filter((matter) => {
     const haystack = `${matter.title} ${matter.client} ${matter.sourceType ?? ''} ${matter.owner}`.toLowerCase();
@@ -253,7 +262,7 @@ export function MissionControl() {
   const selectedMilestone = milestones.find((m) => m.matterId === selectedMatter?.id);
   const selectedTiming = selectedMatter ? matterTiming(selectedMatter, selectedMilestone) : [];
   const selectedLitigationDeadlines = buildLitigationDeadlines(selectedMilestone);
-  const selectedTasks = tasks.filter((task) => task.matterId === selectedMatter?.id);
+  const selectedTasks = tasks.filter((task) => task.matterId === selectedMatter?.id && task.status !== 'done');
   const selectedWaiting = waitingOn.filter((item) => item.matterId === selectedMatter?.id);
   const selectedMoney = money.find((item) => item.matterId === selectedMatter?.id);
   const selectedActivity = activity.filter((item) => item.matterId === selectedMatter?.id);
@@ -314,25 +323,36 @@ export function MissionControl() {
 
   function selectMatter(matterId?: string) {
     if (matterId) {
+      requestMatterFocus();
       setSelectedMatterId(matterId);
       setActiveView('mission');
     }
   }
 
-  function submitTask() {
+  async function submitTask() {
     if (!selectedMatter || !newTaskTitle.trim()) return;
     const due = newTaskDue ? (newTaskTime ? `${newTaskDue}T${newTaskTime}:00` : `${newTaskDue}T09:00:00`) : 'No due date';
-    createTask({ matterId: selectedMatter.id, title: newTaskTitle.trim(), owner: newTaskOwner, due, priority: 'medium', status: 'open' });
-    setNewTaskTitle('');
-    setNewTaskTime('');
+    if (await createTask({ matterId: selectedMatter.id, title: newTaskTitle.trim(), owner: newTaskOwner, due, priority: 'medium', status: 'open' }, 'matter')) {
+      setNewTaskTitle('');
+      setNewTaskTime('');
+    }
   }
 
-  function submitQueueTask() {
+  async function submitQueueTask() {
     const matterId = queueTaskMatterId || selectedMatter?.id;
     if (!matterId || !queueTaskTitle.trim()) return;
     const due = queueTaskDue ? `${queueTaskDue}T09:00:00` : 'No due date';
-    createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' });
-    setQueueTaskTitle('');
+    if (await createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' }, 'queue')) setQueueTaskTitle('');
+  }
+
+  const taskCreationBlocked = !taskSaves.ready || taskSaves.busy || taskSaves.recovery.length >= 32 || taskSaves.creation !== 'idle';
+  const taskActionBlocked = (id: string) => !taskSaves.ready || taskSaves.busy || taskSaves.recovery.length >= 32 || taskSaves.recovery.some(pending => pending.id === id);
+  async function readTaskSave(id: string) {
+    const pending = taskSaves.recovery.find(row => row.id === id);
+    if (await recoverTaskSave(id) && pending?.kind === 'create') {
+      if (pending.source === 'queue') setQueueTaskTitle('');
+      else { setNewTaskTitle(''); setNewTaskTime(''); }
+    }
   }
 
   function submitMatter() {
@@ -365,47 +385,47 @@ export function MissionControl() {
   }
 
   return (
-    <main className="min-h-screen px-6 py-6 lg:px-8">
+    <main className="workspace-shell">
+      <a href="#workspace-content" className="workspace-skip">Skip to workspace</a>
       {confirmAction ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-6 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-3xl border border-gam-blue/10 bg-gam-night p-6 shadow-glow">
-            <p className="text-sm uppercase tracking-[0.28em] text-gam-peach">Confirm Action</p>
-            <h2 className="mt-2 text-xl font-semibold text-gam-blue">{confirmAction.title}</h2>
-            <p className="mt-3 text-sm text-gam-blue/65">{confirmAction.message}</p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button onClick={() => setConfirmAction(null)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button>
-              <button onClick={runConfirmedAction} className="rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-100">Delete</button>
-            </div>
-          </div>
-        </div>
+        <ConfirmationDialog
+          title={confirmAction.title}
+          message={confirmAction.message}
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={runConfirmedAction}
+        />
       ) : null}
-      <div className="mx-auto flex max-w-[1680px] flex-col gap-6">
-        <header className="rounded-3xl border border-gam-blue/10 bg-white/85 p-6 shadow-glow backdrop-blur">
-          <div className="mb-4 flex flex-wrap gap-3">
-            <button onClick={() => setActiveView('queue')} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'queue' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Daily Action Queue</button>
-            <button onClick={() => setActiveView('mission')} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'mission' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Mission Control</button>
-            <button onClick={() => setActiveView('directory')} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'directory' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>All Matters</button>
-          </div>
-          <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+      <aside className="workspace-sidebar" aria-label="Workspace navigation">
+        <div className="workspace-brand" aria-label="GAMESQ Mission Control">
+          <span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority /></span>
+          <span><strong>GAMESQ</strong><small>Mission Control</small></span>
+        </div>
+        <nav className="workspace-navigation" aria-label="Workspace views">
+          <button onClick={() => setActiveView('queue')} aria-pressed={activeView === 'queue'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'queue' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Daily Action Queue</button>
+          <button onClick={() => setActiveView('mission')} aria-pressed={activeView === 'mission'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'mission' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Mission Control</button>
+          <button onClick={() => setActiveView('directory')} aria-pressed={activeView === 'directory'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'directory' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>All Matters</button>
+        </nav>
+        <div className="workspace-sidebar-footer"><span>GAMESQ, PLC</span><p>One matter.<br />One clear next step.</p></div>
+      </aside>
+      <div id="workspace-content" className="workspace-content flex flex-col gap-6" tabIndex={-1}>
+        <header className="workspace-header">
+          <div className="workspace-header-body">
             <div>
-              <p className="text-sm uppercase tracking-[0.32em] text-gam-orange">GAMESQ, PLC</p>
+              <p className="workspace-eyebrow">GAMESQ / Your workspace</p>
               <h1 className="mt-2 text-3xl font-bold tracking-tight text-gam-blue md:text-4xl">Mission Control</h1>
-              <p className="mt-3 max-w-3xl text-sm text-gam-blue/70 md:text-base">{activeView === 'queue' ? 'Start here: protect deadlines, move the next case action, and keep responsibility clear.' : 'Configurable KPI warnings, grouped drilldowns, and matter filtering/search so Mission Control stays useful as the caseload grows.'}</p>
+              <p className="mt-3 max-w-3xl text-sm text-gam-blue/70 md:text-base">{activeView === 'queue' ? 'Start here: protect deadlines, move the next case action, and keep responsibility clear.' : 'Review the client, update the next action, and manage case work. Metrics follow below.'}</p>
             </div>
-            {activeView !== 'queue' ? <div className="flex items-center gap-3">
-              <button onClick={() => setShowNewMatter((v) => !v)} className="rounded-2xl bg-gam-orange px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110">{showNewMatter ? 'Close New Matter' : 'New Matter'}</button>
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {summaryStats.map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-gam-blue/10 bg-gam-sky/45 px-4 py-3">
-                    <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/55">{stat.label}</div>
-                    <div className="mt-2 text-2xl font-semibold text-gam-blue">{stat.value}</div>
-                    <div className="mt-1 text-xs text-gam-orange">{stat.delta}</div>
-                  </div>
-                ))}
-              </div>
-            </div> : null}
+            {activeView !== 'queue' ? <div className="workspace-new-matter"><button onClick={() => setShowNewMatter((v) => !v)} className="rounded-2xl bg-gam-orange px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110">{showNewMatter ? 'Close New Matter' : 'New Matter'}</button></div> : null}
           </div>
         </header>
+
+        {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
+          <section className="workspace-card" aria-label="Task save status" role="status">
+            <p>{taskSaves.error || (!taskSaves.ready ? 'Checking task save availability…' : taskSaves.busy ? 'Task save or read is pending. Task actions are temporarily unavailable.' : 'A task save needs confirmation. Read it again before another task attempt.')}</p>
+            {!taskSaves.ready ? <button disabled={taskSaves.busy} type="button" className="mt-3 rounded-xl border px-4 py-2" onClick={() => void recoverTaskSave('')}>Check task recovery</button> : null}
+            {taskSaves.recovery.map(pending => <div key={pending.id} className="mt-3 flex flex-wrap items-center gap-3"><span>{tasks.find(task => task.id === pending.id)?.title || 'New task'} · {pending.kind === 'create' ? 'creation' : 'status'} unconfirmed</span><button disabled={taskSaves.busy} type="button" className="rounded-xl border px-4 py-2" onClick={() => void readTaskSave(pending.id)}>Read task again</button></div>)}
+          </section>
+        ) : null}
 
         {activeView === 'queue' ? (
           <div className="space-y-6">
@@ -422,14 +442,14 @@ export function MissionControl() {
               <Card title="1. Overdue & Deadline Risk" subtitle="Clear this list before lower-priority work.">
                 <div className="space-y-3">
                   {queueRiskWarnings.map((warning, index) => <button key={`${warning.matterId}-${index}`} onClick={() => selectMatter(warning.matterId)} className="w-full rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-left"><p className="text-xs uppercase tracking-[0.18em] text-red-300">{warning.label}</p><p className="mt-1 text-sm font-semibold text-gam-blue">{warning.detail}</p></button>)}
-                  {queueOverdueTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-red-500/30 bg-red-500/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {task.matter?.title} · {formatTaskDue(task.due)}</p></button><button onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
+                  {queueOverdueTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-red-500/30 bg-red-500/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {task.matter?.title} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
                   {!queueRiskWarnings.length && !queueOverdueTasks.length ? <p className="rounded-xl bg-emerald-400/5 p-4 text-sm text-gam-blue/65">No high-risk deadline or overdue task is currently flagged.</p> : null}
                 </div>
               </Card>
 
               <Card title="2. Due Today" subtitle="Commitments requiring attention before the day closes.">
                 <div className="space-y-3">
-                  {queueTodayTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-orange/30 bg-gam-orange/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.owner} · {task.matter?.client} · {task.matter?.title}</p></button><button onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
+                  {queueTodayTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-orange/30 bg-gam-orange/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.owner} · {task.matter?.client} · {task.matter?.title}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
                   {queueTodayEvents.map((event) => <button key={event.id} onClick={() => selectMatter(event.matterId)} className="w-full rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-left"><p className="text-sm font-semibold text-gam-blue">{event.title}</p><p className="mt-1 text-xs text-gam-blue/60">{event.type} · {event.time}</p></button>)}
                   {!queueTodayTasks.length && !queueTodayEvents.length ? <p className="rounded-xl bg-white/70 p-4 text-sm text-gam-blue/65">No tasks or events are due today.</p> : null}
                 </div>
@@ -444,77 +464,61 @@ export function MissionControl() {
 
               <Card title="4. Assigned Work" subtitle="Upcoming work owned by Garrick and Doug.">
                 <div className="grid gap-5 md:grid-cols-2">
-                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Garrick</h3><div className="mt-3 space-y-3">{queueGarrickTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueGarrickTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Garrick task.</p> : null}</div></div>
-                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Doug</h3><div className="mt-3 space-y-3">{queueDougTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueDougTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Doug task.</p> : null}</div></div>
+                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Garrick</h3><div className="mt-3 space-y-3">{queueGarrickTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueGarrickTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Garrick task.</p> : null}</div></div>
+                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Doug</h3><div className="mt-3 space-y-3">{queueDougTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueDougTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Doug task.</p> : null}</div></div>
                 </div>
               </Card>
             </div>
 
             <Card title="Quick Capture" subtitle="Add the next concrete action while it is in front of you.">
-              <div className="grid gap-3 md:grid-cols-[1.1fr,1.5fr,0.8fr,0.8fr,auto]">
-                <select value={queueTaskMatterId || selectedMatter?.id || ''} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option value="">Choose matter</option>{matters.filter((matter) => !matter.archived).map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select>
-                <input value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                <select value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option>Garrick</option><option>Doug</option></select>
-                <input type="date" value={queueTaskDue} onChange={(e) => setQueueTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                <button onClick={submitQueueTask} className="rounded-xl bg-gam-orange px-5 py-2 text-sm font-semibold text-white">Add Task</button>
+              <div className="workspace-quick-capture">
+                <select disabled={taskCreationBlocked} value={queueTaskMatterId || selectedMatter?.id || ''} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter"><option value="">Choose matter</option>{matters.filter((matter) => !matter.archived).map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select>
+                <input disabled={taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" />
+                <select disabled={taskCreationBlocked} value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task owner"><option>Garrick</option><option>Doug</option></select>
+                <input disabled={taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => setQueueTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" />
+                <button disabled={taskCreationBlocked} onClick={submitQueueTask} className="rounded-xl bg-gam-orange px-5 py-2 text-sm font-semibold text-white">Add Task</button>
               </div>
             </Card>
           </div>
         ) : (
           <>
-        <Card title="Filters & KPI Thresholds" subtitle="Control what you see and when Mission Control flags risk">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search client or matter" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-            <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value as 'all' | Stage)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option value="all">all stages</option><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
-            <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'all' | Matter['priority'])} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option value="all">all priorities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
+        <Card title="Find Matters" subtitle="Search and filter the cases in your workspace">
+<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search client or matter" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Search client or matter" />
+            <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value as 'all' | Stage)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Stage filter"><option value="all">all stages</option><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
+            <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'all' | Matter['priority'])} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Priority filter"><option value="all">all priorities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
             <button onClick={() => setShowArchived((current) => !current)} className={`rounded-xl px-3 py-2 text-sm font-medium transition ${showArchived ? 'bg-white text-gam-night' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70 hover:border-gam-blue/20 hover:bg-gam-sky/55'}`}>{showArchived ? 'Hide archived matters' : 'Show archived matters'}</button>
           </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Unsigned retainer days<input type="number" value={thresholds.unsignedRetainerDays} onChange={(e) => setThresholds({ ...thresholds, unsignedRetainerDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Records → demand days<input type="number" value={thresholds.recordsToDemandDays} onChange={(e) => setThresholds({ ...thresholds, recordsToDemandDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Demand without offer days<input type="number" value={thresholds.demandWithoutOfferDays} onChange={(e) => setThresholds({ ...thresholds, demandWithoutOfferDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Stale matter days<input type="number" value={thresholds.staleMatterDays} onChange={(e) => setThresholds({ ...thresholds, staleMatterDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-          </div>
-        </Card>
+</Card>
 
-        <SaveStatusBanner status={saveStatus} />
+<SaveStatusBanner status={saveStatus} />
 
-        {showNewMatter ? (
-          <Card title="New Matter Intake" subtitle="Create a real matter record in Mission Control" className="border-gam-peach/20">
+{showNewMatter ? (
+<Card title="New Matter Intake" subtitle="Create a real matter record in Mission Control" className="border-gam-peach/20">
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <input value={matterForm.title} onChange={(e) => setMatterForm({ ...matterForm, title: e.target.value })} placeholder="Matter title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" />
-              <input value={matterForm.client} onChange={(e) => setMatterForm({ ...matterForm, client: e.target.value })} placeholder="Client name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" />
-              <select value={matterForm.stage} onChange={(e) => setMatterForm({ ...matterForm, stage: e.target.value as Stage })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
-              <select value={matterForm.priority} onChange={(e) => setMatterForm({ ...matterForm, priority: e.target.value as Matter['priority'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
-              <input value={matterForm.owner} onChange={(e) => setMatterForm({ ...matterForm, owner: e.target.value })} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.status} onChange={(e) => setMatterForm({ ...matterForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.nextAction} onChange={(e) => setMatterForm({ ...matterForm, nextAction: e.target.value })} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.blocker} onChange={(e) => setMatterForm({ ...matterForm, blocker: e.target.value })} placeholder="Blocker" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.projectedValue} onChange={(e) => setMatterForm({ ...matterForm, projectedValue: e.target.value })} placeholder="Projected value" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.claimNumber} onChange={(e) => setMatterForm({ ...matterForm, claimNumber: e.target.value })} placeholder="Claim number" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.adjusterName} onChange={(e) => setMatterForm({ ...matterForm, adjusterName: e.target.value })} placeholder="Adjuster name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input value={matterForm.adjusterPhone} onChange={(e) => setMatterForm({ ...matterForm, adjusterPhone: e.target.value })} placeholder="Adjuster phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input type="date" value={matterForm.incidentDate} onChange={(e) => setMatterForm({ ...matterForm, incidentDate: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-              <input type="date" value={matterForm.statute} onChange={(e) => setMatterForm({ ...matterForm, statute: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
+              <input value={matterForm.title} onChange={(e) => setMatterForm({ ...matterForm, title: e.target.value })} placeholder="Matter title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Matter title" />
+              <input value={matterForm.client} onChange={(e) => setMatterForm({ ...matterForm, client: e.target.value })} placeholder="Client name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Client name" />
+              <select value={matterForm.stage} onChange={(e) => setMatterForm({ ...matterForm, stage: e.target.value as Stage })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter stage"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
+              <select value={matterForm.priority} onChange={(e) => setMatterForm({ ...matterForm, priority: e.target.value as Matter['priority'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter priority"><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
+              <input value={matterForm.owner} onChange={(e) => setMatterForm({ ...matterForm, owner: e.target.value })} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Owner" />
+              <input value={matterForm.status} onChange={(e) => setMatterForm({ ...matterForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
+              <input value={matterForm.nextAction} onChange={(e) => setMatterForm({ ...matterForm, nextAction: e.target.value })} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" />
+              <input value={matterForm.blocker} onChange={(e) => setMatterForm({ ...matterForm, blocker: e.target.value })} placeholder="Blocker" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Blocker" />
+              <input value={matterForm.projectedValue} onChange={(e) => setMatterForm({ ...matterForm, projectedValue: e.target.value })} placeholder="Projected value" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Projected value" />
+              <input value={matterForm.claimNumber} onChange={(e) => setMatterForm({ ...matterForm, claimNumber: e.target.value })} placeholder="Claim number" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Claim number" />
+              <input value={matterForm.adjusterName} onChange={(e) => setMatterForm({ ...matterForm, adjusterName: e.target.value })} placeholder="Adjuster name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster name" />
+              <input value={matterForm.adjusterPhone} onChange={(e) => setMatterForm({ ...matterForm, adjusterPhone: e.target.value })} placeholder="Adjuster phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster phone" />
+              <input type="date" value={matterForm.incidentDate} onChange={(e) => setMatterForm({ ...matterForm, incidentDate: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Incident date" />
+              <input type="date" value={matterForm.statute} onChange={(e) => setMatterForm({ ...matterForm, statute: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Statute date" />
               <button onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
             </div>
           </Card>
-        ) : null}
+) : null}
 
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          {kpis.map((kpi) => (
-            <div key={kpi.label} className="rounded-2xl border border-gam-blue/10 bg-gradient-to-br from-white/95 to-gam-sky/65 p-4 shadow-glow">
-              <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">{kpi.label}</div>
-              <div className="mt-2 text-2xl font-semibold text-gam-blue">{kpi.value}</div>
-              <div className="mt-2 text-xs text-gam-blue/60">{kpi.detail}</div>
-            </div>
-          ))}
-        </div>
-
-        {activeView === 'directory' ? (
-          <Card title="All Matters" subtitle="Directory view for finding the exact file you want, then jumping straight into its workspace">
+{activeView === 'directory' ? (
+<Card title="All Matters" subtitle="Directory view for finding the exact file you want, then jumping straight into its workspace">
             <div className="mb-4 flex flex-wrap gap-3">
-              <select value={directorySort} onChange={(e) => setDirectorySort(e.target.value as DirectorySort)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none">
+              <select value={directorySort} onChange={(e) => setDirectorySort(e.target.value as DirectorySort)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Sort matters">
                 <option value="priority">sort: priority</option>
                 <option value="statute">sort: statute</option>
                 <option value="client">sort: client</option>
@@ -540,7 +544,7 @@ export function MissionControl() {
                 <tbody>
                   {directoryMatters.map((matter) => (
                     <tr key={matter.id} onClick={() => selectMatter(matter.id)} className="cursor-pointer rounded-2xl border border-gam-blue/10 bg-white/70 transition hover:bg-gam-sky/60">
-                      <td className="px-3 py-3 text-sm font-semibold text-gam-blue">{matter.client}</td>
+                      <td className="px-3 py-3 text-sm font-semibold text-gam-blue"><button type="button" className="workspace-matter-link" aria-label={`Open matter ${matter.title} for ${matter.client}`} onClick={(event) => { event.stopPropagation(); selectMatter(matter.id); }}>{matter.client}</button></td>
                       <td className="px-3 py-3 text-sm text-gam-blue/80">{matter.title}</td>
                       <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.stage}</td>
                       <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.priority}</td>
@@ -556,103 +560,54 @@ export function MissionControl() {
               {!directoryMatters.length ? <div className="py-8 text-center text-sm text-gam-blue/55">No matters match the current filters.</div> : null}
             </div>
           </Card>
-        ) : (
-        <div className="grid gap-6 xl:grid-cols-[1.05fr,1.25fr,1.05fr]">
-          <div className="flex flex-col gap-6">
-            <Card title={panels.triage.title} subtitle={panels.triage.subtitle}>
-              {warnings.length ? <div className="mb-4 space-y-2">{warnings.slice(0, 4).map((warning, idx) => <button key={`${warning.matterId}-${idx}`} onClick={() => selectMatter(warning.matterId)} className={`w-full rounded-xl border px-3 py-2 text-left ${warning.severity === 'high' ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-orange-500/40 bg-orange-500/10 text-orange-100'}`}><div className="text-xs uppercase tracking-[0.18em]">{warning.label}</div><div className="mt-1 text-sm">{warning.detail}</div></button>)}</div> : null}
-              <div className="space-y-3">
-                {triageTasks.map((task) => {
-                  const matter = matters.find((item) => item.id === task.matterId);
-                  return (
-                    <button key={task.id} onClick={() => selectMatter(task.matterId)} className={`w-full rounded-2xl border p-4 text-left transition hover:scale-[1.01] hover:border-gam-blue/20 ${severityClasses(task.priority)} ${selectedMatterId === task.matterId ? 'ring-1 ring-gam-peach/70' : ''}`}>
-                      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">{task.title}</p><span className="rounded-full border border-gam-blue/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-gam-blue/70">{task.priority}</span></div>
-                      <p className="mt-2 text-sm text-gam-blue/75">{matter?.title}</p>
-                      <div className="mt-3 flex items-center justify-between text-xs text-gam-blue/60"><span>Owner: {task.owner}</span><span>{formatTaskDue(task.due)}</span></div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-
-            <Card title={panels.today.title} subtitle={panels.today.subtitle}>
-              <div className="space-y-4">
-                <div>
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Today</div>
-                  <div className="space-y-3">{eventBuckets.today.length ? eventBuckets.today.map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No events today.</div>}</div>
-                </div>
-                <div>
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Upcoming</div>
-                  <div className="space-y-3">{eventBuckets.upcoming.length ? eventBuckets.upcoming.slice(0, 8).map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No upcoming events.</div>}</div>
-                </div>
-                {eventBuckets.undated.length ? <div><div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Undated</div><div className="space-y-3">{eventBuckets.undated.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="flex w-full items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time || 'No date'}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button>)}</div></div> : null}
-              </div>
-              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Event</h4>
-                <div className="mt-3 grid gap-3 md:grid-cols-2">
-                  <input value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} placeholder="Event title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                  <input value={eventForm.kind} onChange={(e) => setEventForm({ ...eventForm, kind: e.target.value })} placeholder="Type" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                  <input type="date" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                  <input type="time" value={eventForm.time} onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                </div>
-                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
-              </div>
-            </Card>
-          </div>
-
-          <div className="flex flex-col gap-6">
-            <Card title={panels.pipeline.title} subtitle={panels.pipeline.subtitle}>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-                {pipeline.map((stage) => (
-                  <button key={stage.stage} onClick={() => selectMatter(stage.matterIds[0])} className="rounded-2xl border border-gam-blue/10 bg-white/[0.04] p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/60">
-                    <div className="flex items-center justify-between"><h3 className="text-base font-semibold text-gam-blue">{stage.stage}</h3><span className="text-2xl font-semibold text-gam-sky">{stage.count}</span></div>
-                    <div className="mt-3 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-gam-blue/50"><span className="rounded-full bg-white/70 px-2 py-1">Stuck {stage.stuck}</span><span className="rounded-full bg-white/70 px-2 py-1">Stale {stage.stale}</span></div>
-                    <p className="mt-3 text-sm text-gam-blue/65">{stage.notes}</p>
-                  </button>
-                ))}
-              </div>
-            </Card>
-
-            <Card title={panels.detail.title} subtitle={panels.detail.subtitle} className="border-gam-peach/20">
+) : (
+<div className="workspace-client-area">
+<Card title={panels.detail.title} subtitle={panels.detail.subtitle} className="workspace-client-card border-gam-peach/20">
               {selectedMatter ? <div className="space-y-5">
                 <div className="rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-xl font-semibold text-gam-blue">{selectedMatter.title}</h3><p className="mt-1 text-sm text-gam-blue/65">Client: {selectedMatter.client}</p></div><div className="flex flex-col items-end gap-2"><div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.2em] ${severityClasses(selectedMatter.priority)}`}>{selectedMatter.stage}</div><button onClick={() => updateMatter(selectedMatter.id, { archived: !selectedMatter.archived, archivedAt: selectedMatter.archived ? undefined : new Date().toISOString() })} className={`rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${selectedMatter.archived ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/15' : 'border border-gam-peach/30 bg-gam-orange/10 text-gam-peach hover:bg-gam-orange/20'}`}>{selectedMatter.archived ? 'Restore Matter' : 'Archive Matter'}</button></div></div>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id="matter-workspace-title" tabIndex={-1} className="text-xl font-semibold text-gam-blue">{selectedMatter.title}</h3><p className="mt-1 text-sm text-gam-blue/65">Client: {selectedMatter.client}</p></div><div className="flex flex-col items-end gap-2"><div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.2em] ${severityClasses(selectedMatter.priority)}`}>{selectedMatter.stage}</div><button onClick={() => updateMatter(selectedMatter.id, { archived: !selectedMatter.archived, archivedAt: selectedMatter.archived ? undefined : new Date().toISOString() })} className={`rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${selectedMatter.archived ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/15' : 'border border-gam-peach/30 bg-gam-orange/10 text-gam-peach hover:bg-gam-orange/20'}`}>{selectedMatter.archived ? 'Restore Matter' : 'Archive Matter'}</button></div></div>
+                  <div className="workspace-case-snapshot mt-4">
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Crash Date</div><div className="mt-2 text-sm font-semibold text-gam-blue">{formatDateDisplay(selectedMatter.incidentDate)}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterName || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Phone</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterPhone || '—'}</div></div>
                   </div>
-                  <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="workspace-case-fields mt-4">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Stage</div><select value={selectedMatter.stage} onChange={(e) => updateMatter(selectedMatter.id, { stage: e.target.value as Stage })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Priority</div><select value={selectedMatter.priority} onChange={(e) => updateMatter(selectedMatter.id, { priority: e.target.value as Matter['priority'] })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none"><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Owner</div><input value={selectedMatter.owner} onChange={(e) => updateMatter(selectedMatter.id, { owner: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Status</div><input value={selectedMatter.status} onChange={(e) => updateMatter(selectedMatter.id, { status: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Next Action</div><input value={selectedMatter.nextAction} onChange={(e) => updateMatter(selectedMatter.id, { nextAction: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Blocker</div><input value={selectedMatter.blocker ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { blocker: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="None currently" /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Status</div><input value={selectedMatter.status} onChange={(e) => updateMatter(selectedMatter.id, { status: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Next Action</div><input value={selectedMatter.nextAction} onChange={(e) => updateMatter(selectedMatter.id, { nextAction: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Blocker</div><input value={selectedMatter.blocker ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { blocker: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="None currently" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><input value={selectedMatter.claimNumber ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { claimNumber: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Carrier claim number" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Incident Date</div><input type="date" value={selectedMatter.incidentDate || ''} onChange={(e) => updateMatter(selectedMatter.id, { incidentDate: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Name</div><input value={selectedMatter.adjusterName ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { adjusterName: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Assigned adjuster" /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Name</div><input value={selectedMatter.adjusterName ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { adjusterName: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Assigned adjuster" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Phone</div><input value={selectedMatter.adjusterPhone ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { adjusterPhone: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Direct line" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Statute</div><input type="date" value={selectedMatter.statute || ''} onChange={(e) => updateMatter(selectedMatter.id, { statute: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Projected Value</div><input value={selectedMatter.value.replace(/[$,]/g, '')} onChange={(e) => updateMatter(selectedMatter.id, { value: `$${e.target.value}` })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Type</div><input value={selectedMatter.sourceType ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceType: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Referral / YouTube / Search" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Detail</div><input value={selectedMatter.sourceDetail ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceDetail: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Former client / Google Maps / etc." /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Campaign</div><input value={selectedMatter.campaign ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { campaign: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Campaign or content source" /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Detail</div><input value={selectedMatter.sourceDetail ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceDetail: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Former client / Google Maps / etc." /></label>
+                    <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Campaign</div><input value={selectedMatter.campaign ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { campaign: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Campaign or content source" /></label>
                   </div>
                 </div>
 
-                <div className="grid gap-5 2xl:grid-cols-[1.05fr,0.95fr]">
+                <div className="workspace-case-actions">
                   <div className="space-y-5">
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No tasks attached to this matter yet.</p>}</div></div>
-                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="mt-3 grid gap-3 md:grid-cols-[1.2fr,0.8fr,0.9fr,0.8fr,auto]"><input value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" /><input value={newTaskOwner} onChange={(e) => setNewTaskOwner(e.target.value)} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" /><input type="date" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><input type="time" value={newTaskTime} onChange={(e) => setNewTaskTime(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><button onClick={submitTask} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Add</button></div></div>
-                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><div className="mt-3 grid gap-3 md:grid-cols-2"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /></div><button onClick={() => { if (selectedMatter && contactForm.name.trim()) { createContact({ matterId: selectedMatter.id, ...contactForm }); setContactForm({ name: '', role: 'client', phone: '', email: '' }); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Contact</button></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="workspace-task-form mt-3">
+<label className="workspace-form-field workspace-field-wide"><span>Task title</span><input disabled={taskCreationBlocked} value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Task title" /></label>
+<label className="workspace-form-field workspace-field-wide"><span>Owner</span><input disabled={taskCreationBlocked} value={newTaskOwner} onChange={(e) => setNewTaskOwner(e.target.value)} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Owner" /></label>
+<label className="workspace-form-field"><span>Due date</span><input disabled={taskCreationBlocked} type="date" value={newTaskDue} onChange={(e) => setNewTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" /></label>
+<label className="workspace-form-field"><span>Due time</span><input disabled={taskCreationBlocked} type="time" value={newTaskTime} onChange={(e) => setNewTaskTime(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due time" /></label>
+<button disabled={taskCreationBlocked} onClick={submitTask} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Add</button>
+</div></div>
+                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><div className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></div><button onClick={() => { if (selectedMatter && contactForm.name.trim()) { createContact({ matterId: selectedMatter.id, ...contactForm }); setContactForm({ name: '', role: 'client', phone: '', email: '' }); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Contact</button></div>
                   </div>
 
                   <div className="space-y-5">
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={() => { setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
-                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingWaitingId ? 'Edit Waiting Item' : 'Add Waiting Item'}</h4><div className="mt-3 grid gap-3 md:grid-cols-2"><input value={waitingForm.subject} onChange={(e) => setWaitingForm({ ...waitingForm, subject: e.target.value })} placeholder="Subject" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><input value={waitingForm.waitingOn} onChange={(e) => setWaitingForm({ ...waitingForm, waitingOn: e.target.value })} placeholder="Waiting on" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><input value={waitingForm.age} onChange={(e) => setWaitingForm({ ...waitingForm, age: e.target.value })} placeholder="Age label" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><input value={waitingForm.next} onChange={(e) => setWaitingForm({ ...waitingForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /></div><div className="mt-3 flex gap-2"><button onClick={() => { if (selectedMatter && waitingForm.subject.trim()) { if (editingWaitingId) { updateWaitingItem(editingWaitingId, waitingForm); setEditingWaitingId(null); } else { createWaitingItem({ matterId: selectedMatter.id, ...waitingForm }); } setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' }); }}} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingWaitingId ? 'Save Waiting Item' : 'Add Waiting Item'}</button>{editingWaitingId ? <button onClick={() => { setEditingWaitingId(null); setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div></div>
-                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Matter Note</h4><textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Matter note" className="mt-3 min-h-24 w-full rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" /><button onClick={() => { if (selectedMatter && noteBody.trim()) { createMatterNote({ matterId: selectedMatter.id, body: noteBody.trim() }); setNoteBody(''); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Note</button></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
+                    <div onKeyDown={waitingEditor.onKeyDown} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingWaitingId ? 'Edit Waiting Item' : 'Add Waiting Item'}</h4><div className="workspace-workflow-fields mt-3"><input ref={waitingEditor.subjectRef} value={waitingForm.subject} onChange={(e) => setWaitingForm({ ...waitingForm, subject: e.target.value })} placeholder="Subject" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Subject" /><input value={waitingForm.waitingOn} onChange={(e) => setWaitingForm({ ...waitingForm, waitingOn: e.target.value })} placeholder="Waiting on" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Waiting on" /><input value={waitingForm.age} onChange={(e) => setWaitingForm({ ...waitingForm, age: e.target.value })} placeholder="Age label" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Age label" /><input value={waitingForm.next} onChange={(e) => setWaitingForm({ ...waitingForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" /></div><div className="mt-3 flex gap-2"><button onClick={() => { if (selectedMatter && waitingForm.subject.trim()) { if (editingWaitingId) { updateWaitingItem(editingWaitingId, waitingForm); setEditingWaitingId(null); } else { createWaitingItem({ matterId: selectedMatter.id, ...waitingForm }); } setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' }); }}} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingWaitingId ? 'Save Waiting Item' : 'Add Waiting Item'}</button>{editingWaitingId ? <button onClick={waitingEditor.cancel} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div></div>
+                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Matter Note</h4><textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Matter note" className="mt-3 min-h-24 w-full rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter note" /><button onClick={() => { if (selectedMatter && noteBody.trim()) { createMatterNote({ matterId: selectedMatter.id, body: noteBody.trim() }); setNoteBody(''); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Note</button></div>
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Contacts</h4><div className="mt-3 space-y-3">{selectedContacts.map((contact) => <div key={contact.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><p className="text-sm font-semibold text-gam-blue">{contact.name}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{contact.role.replace('_', ' ')}</p>{(contact.phone || contact.email) ? <p className="mt-2 text-sm text-gam-blue/65">{contact.phone ?? contact.email}</p> : null}</div>)}</div></div>
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Notes</h4><div className="mt-3 space-y-3">{selectedMatter.notes.map((note) => <div key={note.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-sm text-gam-blue/80"><div className="flex items-start justify-between gap-3"><div>{note.body}</div><button onClick={() => { askConfirm('Delete note?', 'This note will be permanently removed from the selected matter.', () => void deleteMatterNote(note.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div>)}</div></div>
                   </div>
@@ -662,7 +617,7 @@ export function MissionControl() {
                   <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Statute: <span className="text-gam-blue/75">{formatDateDisplay(selectedMatter.statute)}</span></div>
                   <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Last activity: <span className="text-gam-blue/75 normal-case tracking-normal">{selectedMatter.lastActivity}</span></div>
                 </div>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <div className="workspace-workflow-fields">
                   {selectedTiming.map((item) => (
                     <div key={item.label} className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
                       <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">{item.label}</div>
@@ -673,7 +628,7 @@ export function MissionControl() {
                 <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                   <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Milestones</h4>
                   <h5 className="mt-4 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Intake / Demand</h5>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Lead Created</div><input type="date" value={selectedMilestone?.leadCreatedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { leadCreatedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Letter of Rep Sent</div><input type="date" value={selectedMilestone?.letterOfRepSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { letterOfRepSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">2-Week Adjuster Notice</div><input type="date" value={selectedMilestone?.adjusterNotice2WeekAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { adjusterNotice2WeekAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -690,7 +645,7 @@ export function MissionControl() {
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">First Offer</div><input type="date" value={selectedMilestone?.firstOfferAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { firstOfferAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                   </div>
                   <h5 className="mt-5 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Litigation</h5>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Complaint Filed</div><input type="date" value={selectedMilestone?.complaintFiledAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { complaintFiledAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Service Completed</div><input type="date" value={selectedMilestone?.serviceCompletedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { serviceCompletedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Defendant Answer Received</div><input type="date" value={selectedMilestone?.defendantAnswerReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { defendantAnswerReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -704,7 +659,7 @@ export function MissionControl() {
                   </div>
                   <div className="mt-5 rounded-2xl border border-gam-blue/10 bg-gam-sky/35 p-4">
                     <h5 className="text-xs uppercase tracking-[0.2em] text-gam-blue/60">Deadline Engine</h5>
-                    <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+                    <div className="workspace-workflow-fields mt-3">
                       {selectedLitigationDeadlines.map((deadline) => (
                         <div key={deadline.label} className={`rounded-xl border p-3 ${deadline.status === 'overdue' ? 'border-gam-orange/60 bg-gam-orange/10' : deadline.status === 'soon' ? 'border-gam-peach/70 bg-gam-peach/20' : deadline.status === 'complete' ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-gam-blue/10 bg-white/75'}`}>
                           <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">{deadline.label}</div>
@@ -716,7 +671,7 @@ export function MissionControl() {
                     </div>
                   </div>
                   <h5 className="mt-5 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Settlement / Disbursement</h5>
-                  <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Reached</div><input type="date" value={selectedMilestone?.settlementReachedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementReachedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Paperwork Received</div><input type="date" value={selectedMilestone?.settlementPaperworkReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementPaperworkReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Paperwork Sent Back</div><input type="date" value={selectedMilestone?.settlementPaperworkSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementPaperworkSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -726,10 +681,46 @@ export function MissionControl() {
                 </div>
               </div> : null}
             </Card>
-          </div>
-
-          <div className="flex flex-col gap-6">
-            <Card title={panels.waiting.title} subtitle={panels.waiting.subtitle}>
+<div className="workspace-case-support">
+<Card title={panels.triage.title} subtitle={panels.triage.subtitle}>
+              {warnings.length ? <div className="mb-4 space-y-2">{warnings.slice(0, 4).map((warning, idx) => <button key={`${warning.matterId}-${idx}`} onClick={() => selectMatter(warning.matterId)} className={`w-full rounded-xl border px-3 py-2 text-left ${warning.severity === 'high' ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-orange-500/40 bg-orange-500/10 text-orange-100'}`}><div className="text-xs uppercase tracking-[0.18em]">{warning.label}</div><div className="mt-1 text-sm">{warning.detail}</div></button>)}</div> : null}
+              <div className="space-y-3">
+                {triageTasks.map((task) => {
+                  const matter = matters.find((item) => item.id === task.matterId);
+                  return (
+                    <button key={task.id} onClick={() => selectMatter(task.matterId)} className={`w-full rounded-2xl border p-4 text-left transition hover:scale-[1.01] hover:border-gam-blue/20 ${severityClasses(task.priority)} ${selectedMatterId === task.matterId ? 'ring-1 ring-gam-peach/70' : ''}`}>
+                      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">{task.title}</p><span className="rounded-full border border-gam-blue/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-gam-blue/70">{task.priority}</span></div>
+                      <p className="mt-2 text-sm text-gam-blue/75">{matter?.title}</p>
+                      <div className="mt-3 flex items-center justify-between text-xs text-gam-blue/60"><span>Owner: {task.owner}</span><span>{formatTaskDue(task.due)}</span></div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+<Card title={panels.today.title} subtitle={panels.today.subtitle}>
+              <div className="space-y-4">
+                <div>
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Today</div>
+                  <div className="space-y-3">{eventBuckets.today.length ? eventBuckets.today.map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No events today.</div>}</div>
+                </div>
+                <div>
+                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Upcoming</div>
+                  <div className="space-y-3">{eventBuckets.upcoming.length ? eventBuckets.upcoming.slice(0, 8).map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No upcoming events.</div>}</div>
+                </div>
+                {eventBuckets.undated.length ? <div><div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Undated</div><div className="space-y-3">{eventBuckets.undated.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="flex w-full items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time || 'No date'}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button>)}</div></div> : null}
+              </div>
+              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
+                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Event</h4>
+                <div className="mt-3 grid gap-3 md:grid-cols-2">
+                  <input value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} placeholder="Event title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event title" />
+                  <input value={eventForm.kind} onChange={(e) => setEventForm({ ...eventForm, kind: e.target.value })} placeholder="Type" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Type" />
+                  <input type="date" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event date" />
+                  <input type="time" value={eventForm.time} onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event time" />
+                </div>
+                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
+              </div>
+            </Card>
+<Card title={panels.waiting.title} subtitle={panels.waiting.subtitle}>
               <div className="space-y-3">
                 {waitingOn
                   .filter((item) => filteredMatters.some((matter) => matter.id === item.matterId))
@@ -749,8 +740,7 @@ export function MissionControl() {
                   ))}
               </div>
             </Card>
-
-            <Card title={panels.money.title} subtitle={panels.money.subtitle}>
+<Card title={panels.money.title} subtitle={panels.money.subtitle}>
               <div className="space-y-3">
                 {money
                   .filter((row) => filteredMatters.some((matter) => matter.id === row.matterId))
@@ -788,36 +778,14 @@ export function MissionControl() {
                   ))}
               </div>
 
-              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Source Performance</h4>
-                <div className="mt-3 space-y-3">
-                  {sourceKpis.length ? (
-                    sourceKpis.map((source) => (
-                      <div key={source.source} className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="text-sm font-semibold text-gam-blue">{source.source}</div>
-                          <div className="text-sm font-semibold text-emerald-300">${source.pipelineValue.toLocaleString()}</div>
-                        </div>
-                        <div className="mt-2 text-xs text-gam-blue/60">
-                          {source.matterCount} matters • Lead→Sign {source.avgLeadToSign !== null ? `${source.avgLeadToSign}d` : '—'} • File Age {source.avgFileAge !== null ? `${source.avgFileAge}d` : '—'}
-                        </div>
-                        <div className="mt-1 text-xs text-gam-blue/45">
-                          Records→Demand {source.avgRecordsToDemand !== null ? `${source.avgRecordsToDemand}d` : '—'} • Demand→Offer {source.avgDemandToOffer !== null ? `${source.avgDemandToOffer}d` : '—'}
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-sm text-gam-blue/55">No source data yet.</div>
-                  )}
-                </div>
-              </div>
+              
 
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                 <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingMoneyId ? 'Edit Money Item' : 'Add Money Item'}</h4>
                 <div className="mt-3 grid gap-3">
-                  <input value={moneyForm.status} onChange={(e) => setMoneyForm({ ...moneyForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                  <input value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value })} placeholder="Amount" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                  <input value={moneyForm.next} onChange={(e) => setMoneyForm({ ...moneyForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
+                  <input value={moneyForm.status} onChange={(e) => setMoneyForm({ ...moneyForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
+                  <input value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value })} placeholder="Amount" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Amount" />
+                  <input value={moneyForm.next} onChange={(e) => setMoneyForm({ ...moneyForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" />
                 </div>
                 <div className="mt-3 flex gap-2">
                   <button
@@ -850,8 +818,7 @@ export function MissionControl() {
                 </div>
               </div>
             </Card>
-
-            <Card title={panels.feed.title} subtitle={panels.feed.subtitle}>
+<Card title={panels.feed.title} subtitle={panels.feed.subtitle}>
               <div className="space-y-3">
                 {selectedActivity.map((item, index) => (
                   <div key={item.id} className="flex gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3">
@@ -864,8 +831,117 @@ export function MissionControl() {
                 ))}
               </div>
 
+              
+
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">KPI Drilldown</h4>
+                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Activity</h4>
+                <div className="mt-3 grid gap-3">
+                  <select value={activityForm.type} onChange={(e) => setActivityForm({ ...activityForm, type: e.target.value as ActivityItem['type'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Activity type">
+                    <option value="note">note</option>
+                    <option value="call">call</option>
+                    <option value="email">email</option>
+                    <option value="deadline">deadline</option>
+                    <option value="demand">demand</option>
+                    <option value="filing">filing</option>
+                    <option value="settlement">settlement</option>
+                  </select>
+                  <textarea value={activityForm.summary} onChange={(e) => setActivityForm({ ...activityForm, summary: e.target.value })} placeholder="Summary" className="min-h-24 rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Summary" />
+                </div>
+                <button
+                  onClick={() => {
+                    if (selectedMatter && activityForm.summary.trim()) {
+                      createActivity({ matterId: selectedMatter.id, ...activityForm });
+                      setActivityForm({ type: 'note', summary: '' });
+                    }
+                  }}
+                  className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Add Activity
+                </button>
+              </div>
+
+              {selectedMoney ? (
+                <div className="mt-5 rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
+                  <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Selected matter finance</div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-gam-blue">{selectedMatter?.title}</p>
+                      <p className="mt-1 text-sm text-gam-blue/65">{selectedMoney.status}</p>
+                    </div>
+                    <div className="text-lg font-semibold text-emerald-300">{selectedMoney.amount}</div>
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+</div>
+</div>
+)}
+
+<section className="workspace-analytics space-y-6" aria-labelledby="workspace-analytics-title">
+<h2 id="workspace-analytics-title" className="text-xl font-semibold text-gam-blue">Metrics &amp; KPI review</h2>
+<div className="workspace-summary"><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                {summaryStats.map((stat) => (
+                  <div key={stat.label} className="rounded-2xl border border-gam-blue/10 bg-gam-sky/45 px-4 py-3">
+                    <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/55">{stat.label}</div>
+                    <div className="mt-2 text-2xl font-semibold text-gam-blue">{stat.value}</div>
+                    <div className="mt-1 text-xs text-gam-orange">{stat.delta}</div>
+                  </div>
+                ))}
+              </div></div>
+<div className="workspace-kpis grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+          {kpis.map((kpi) => (
+            <div key={kpi.label} className="rounded-2xl border border-gam-blue/10 bg-gradient-to-br from-white/95 to-gam-sky/65 p-4 shadow-glow">
+              <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">{kpi.label}</div>
+              <div className="mt-2 text-2xl font-semibold text-gam-blue">{kpi.value}</div>
+              <div className="mt-2 text-xs text-gam-blue/60">{kpi.detail}</div>
+            </div>
+          ))}
+        </div>
+<Card title="KPI Thresholds" subtitle="Adjust the thresholds used to flag risk">
+<div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Unsigned retainer days<input type="number" value={thresholds.unsignedRetainerDays} onChange={(e) => setThresholds({ ...thresholds, unsignedRetainerDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Records → demand days<input type="number" value={thresholds.recordsToDemandDays} onChange={(e) => setThresholds({ ...thresholds, recordsToDemandDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Demand without offer days<input type="number" value={thresholds.demandWithoutOfferDays} onChange={(e) => setThresholds({ ...thresholds, demandWithoutOfferDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Stale matter days<input type="number" value={thresholds.staleMatterDays} onChange={(e) => setThresholds({ ...thresholds, staleMatterDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+          </div>
+</Card>
+{activeView === 'mission' ? (<div className="workspace-analytics-details">
+<Card title={panels.pipeline.title} subtitle={panels.pipeline.subtitle}>
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+                {pipeline.map((stage) => (
+                  <button key={stage.stage} onClick={() => selectMatter(stage.matterIds[0])} className="rounded-2xl border border-gam-blue/10 bg-white/[0.04] p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/60">
+                    <div className="flex items-center justify-between"><h3 className="text-base font-semibold text-gam-blue">{stage.stage}</h3><span className="text-2xl font-semibold text-gam-sky">{stage.count}</span></div>
+                    <div className="mt-3 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-gam-blue/50"><span className="rounded-full bg-white/70 px-2 py-1">Stuck {stage.stuck}</span><span className="rounded-full bg-white/70 px-2 py-1">Stale {stage.stale}</span></div>
+                    <p className="mt-3 text-sm text-gam-blue/65">{stage.notes}</p>
+                  </button>
+                ))}
+              </div>
+            </Card>
+<div className="workspace-card">
+                <h3 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Source Performance</h3>
+                <div className="mt-3 space-y-3">
+                  {sourceKpis.length ? (
+                    sourceKpis.map((source) => (
+                      <div key={source.source} className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="text-sm font-semibold text-gam-blue">{source.source}</div>
+                          <div className="text-sm font-semibold text-emerald-300">${source.pipelineValue.toLocaleString()}</div>
+                        </div>
+                        <div className="mt-2 text-xs text-gam-blue/60">
+                          {source.matterCount} matters • Lead→Sign {source.avgLeadToSign !== null ? `${source.avgLeadToSign}d` : '—'} • File Age {source.avgFileAge !== null ? `${source.avgFileAge}d` : '—'}
+                        </div>
+                        <div className="mt-1 text-xs text-gam-blue/45">
+                          Records→Demand {source.avgRecordsToDemand !== null ? `${source.avgRecordsToDemand}d` : '—'} • Demand→Offer {source.avgDemandToOffer !== null ? `${source.avgDemandToOffer}d` : '—'}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-sm text-gam-blue/55">No source data yet.</div>
+                  )}
+                </div>
+              </div>
+<div className="workspace-card">
+                <h3 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">KPI Drilldown</h3>
                 <div className="mt-3 grid gap-3">
                   <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
                     <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Intake Velocity</div>
@@ -899,50 +975,8 @@ export function MissionControl() {
                   </div>
                 </div>
               </div>
-
-              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Activity</h4>
-                <div className="mt-3 grid gap-3">
-                  <select value={activityForm.type} onChange={(e) => setActivityForm({ ...activityForm, type: e.target.value as ActivityItem['type'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none">
-                    <option value="note">note</option>
-                    <option value="call">call</option>
-                    <option value="email">email</option>
-                    <option value="deadline">deadline</option>
-                    <option value="demand">demand</option>
-                    <option value="filing">filing</option>
-                    <option value="settlement">settlement</option>
-                  </select>
-                  <textarea value={activityForm.summary} onChange={(e) => setActivityForm({ ...activityForm, summary: e.target.value })} placeholder="Summary" className="min-h-24 rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" />
-                </div>
-                <button
-                  onClick={() => {
-                    if (selectedMatter && activityForm.summary.trim()) {
-                      createActivity({ matterId: selectedMatter.id, ...activityForm });
-                      setActivityForm({ type: 'note', summary: '' });
-                    }
-                  }}
-                  className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
-                >
-                  Add Activity
-                </button>
-              </div>
-
-              {selectedMoney ? (
-                <div className="mt-5 rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Selected matter finance</div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-gam-blue">{selectedMatter?.title}</p>
-                      <p className="mt-1 text-sm text-gam-blue/65">{selectedMoney.status}</p>
-                    </div>
-                    <div className="text-lg font-semibold text-emerald-300">{selectedMoney.amount}</div>
-                  </div>
-                </div>
-              ) : null}
-            </Card>
-          </div>
-        </div>
-        )}
+</div>) : null}
+</section>
           </>
         )}
       </div>

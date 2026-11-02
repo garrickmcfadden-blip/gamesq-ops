@@ -1,10 +1,12 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { fetchAppSettings, createActivityRecord, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { fetchAppSettings, createActivityRecord, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchTaskRecord, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
 import { defaultThresholds, KPIThresholds } from '@/lib/settings';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, TaskStatus, WaitingItem } from '@/lib/types';
 import type { SaveStatus } from '@/components/save-status';
+import { supabase } from '@/lib/supabase';
+import { TaskSaves, initialTaskSaveView, type TaskSaveView } from '@/lib/task-saves';
 
 interface MissionControlContextValue {
   matters: Matter[];
@@ -22,7 +24,9 @@ interface MissionControlContextValue {
   updateMatter: (matterId: string, updates: Partial<Matter>) => Promise<void>;
   updateMatterMilestone: (matterId: string, updates: Partial<MatterMilestone>) => Promise<void>;
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
-  createTask: (task: Omit<Task, 'id'>) => Promise<void>;
+  createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue') => Promise<boolean>;
+  taskSaves: TaskSaveView;
+  recoverTaskSave: (id: string) => Promise<boolean>;
   createMatter: (input: {
     title: string;
     client: string;
@@ -89,6 +93,11 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   const [selectedMatterId, setSelectedMatterId] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ type: 'idle' });
+  const [taskSaves, setTaskSaves] = useState<TaskSaveView>(initialTaskSaveView);
+  const taskController = useRef<TaskSaves | null>(null);
+  const taskRows = useRef(tasks);
+  const taskReadGeneration = useRef(0);
+  taskRows.current = tasks;
 
   const pulseStatus = useCallback((status: SaveStatus) => {
     setSaveStatus(status);
@@ -97,7 +106,35 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     }
   }, []);
 
+  useEffect(() => {
+    const controller = new TaskSaves({
+      identity: async () => {
+        const { data, error } = await supabase.auth.getSession();
+        const id = data.session?.user.id;
+        const project = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        if (error || typeof id !== 'string' || !id || !project) throw new Error('Task session unavailable.');
+        // Namespace only. This is not an authorization check; RLS is unchanged.
+        return `mc-task-save-v1:${project}:${id}`;
+      },
+      storage: () => window.sessionStorage,
+      create: createTaskRecord,
+      update: (before, status) => updateTaskRecord(before.id, status, before),
+      read: fetchTaskRecord,
+      onTask: (saved) => {
+        taskReadGeneration.current += 1;
+        taskRows.current = taskRows.current.some(task => task.id === saved.id) ? taskRows.current.map(task => task.id === saved.id ? saved : task) : [saved, ...taskRows.current];
+        setTasks(current => current.some(task => task.id === saved.id) ? current.map(task => task.id === saved.id ? saved : task) : [saved, ...current]);
+      },
+      onView: setTaskSaves,
+      onStatus: pulseStatus,
+    });
+    taskController.current = controller;
+    void controller.initialize();
+    return () => { controller.stop(); if (taskController.current === controller) taskController.current = null; };
+  }, [pulseStatus]);
+
   const refreshData = useCallback(async () => {
+    const taskGeneration = taskReadGeneration.current;
     const [mattersData, contactsData, tasksData, waitingData, eventsData, moneyData, activityData, milestoneData, appSettings] = await Promise.all([
       fetchMatters(), fetchContacts(), fetchTasks(), fetchWaitingItems(), fetchEvents(), fetchMoneyItems(), fetchActivity(), fetchMatterMilestones(), fetchAppSettings(),
     ]);
@@ -107,7 +144,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       return mattersData[0]?.id ?? '';
     });
     setContacts(contactsData);
-    setTasks(tasksData);
+    if (taskGeneration === taskReadGeneration.current) setTasks(tasksData);
     setWaitingOn(waitingData);
     setEvents(sortEventsByStart(eventsData));
     setMoney(moneyData);
@@ -142,7 +179,14 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   }, [pulseStatus]);
 
   const value = useMemo<MissionControlContextValue>(() => ({
-    matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus,
+    matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus, taskSaves,
+    recoverTaskSave: async (id) => {
+      const controller = taskController.current;
+      if (!controller) return false;
+      if (!taskSaves.ready) await controller.initialize();
+      if (id && !taskSaves.busy) taskReadGeneration.current += 1;
+      return id ? controller.recover(id) : false;
+    },
     updateMatter: async (matterId, updates) => {
       setMatters((current) => current.map((matter) => (matter.id === matterId ? { ...matter, ...updates } : matter)));
       pulseStatus({ type: 'saving', message: 'Saving matter changes…' });
@@ -176,27 +220,15 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       }
     },
     updateTaskStatus: async (taskId, status) => {
-      setTasks((current) => current.map((task) => (task.id === taskId ? { ...task, status } : task)));
-      pulseStatus({ type: 'saving', message: 'Saving task status…' });
-      try {
-        await updateTaskRecord(taskId, status);
-        pulseStatus({ type: 'success', message: 'Task status saved.' });
-      } catch {
-        void refreshData();
-        pulseStatus({ type: 'error', message: 'Task status failed to save.' });
-      }
+      const task = taskRows.current.find(row => row.id === taskId);
+      if (!task || task.status === status || !taskController.current || taskController.current.blocked(taskId)) return;
+      taskReadGeneration.current += 1;
+      await taskController.current.update(task, status);
     },
-    createTask: async (task) => {
-      const optimisticTask = { ...task, id: `task-${crypto.randomUUID()}` };
-      setTasks((current) => [optimisticTask, ...current]);
-      pulseStatus({ type: 'saving', message: 'Saving task…' });
-      try {
-        await createTaskRecord(task);
-        pulseStatus({ type: 'success', message: 'Task saved.' });
-      } catch {
-        void refreshData();
-        pulseStatus({ type: 'error', message: 'Task failed to save.' });
-      }
+    createTask: async (task, source) => {
+      if (!taskController.current || taskController.current.blocked()) return false;
+      taskReadGeneration.current += 1;
+      return taskController.current.create(task, source);
     },
     createMatter: async (input) => {
       const optimisticId = `matter-${crypto.randomUUID()}`;
@@ -263,6 +295,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       try { await createEventRecord(input); pulseStatus({ type: 'success', message: 'Event saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Event failed to save.' }); }
     },
     deleteTask: async (taskId) => {
+      if (!taskController.current || taskController.current.blocked(taskId)) return;
       setTasks((current) => current.filter((task) => task.id !== taskId));
       pulseStatus({ type: 'saving', message: 'Deleting task…' });
       try { await deleteTaskRecord(taskId); pulseStatus({ type: 'success', message: 'Task deleted.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Task failed to delete.' }); }
@@ -312,7 +345,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       pulseStatus({ type: 'saving', message: 'Saving money item changes…' });
       try { await updateMoneyItemRecord(moneyItemId, input); pulseStatus({ type: 'success', message: 'Money item updated.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Money item failed to update.' }); }
     },
-  }), [activity, contacts, events, hydrated, matters, milestones, money, pulseStatus, refreshData, saveStatus, selectedMatterId, setThresholds, tasks, thresholds, waitingOn]);
+  }), [activity, contacts, events, hydrated, matters, milestones, money, pulseStatus, refreshData, saveStatus, selectedMatterId, setThresholds, taskSaves, tasks, thresholds, waitingOn]);
 
   return <MissionControlContext.Provider value={value}>{children}</MissionControlContext.Provider>;
 }

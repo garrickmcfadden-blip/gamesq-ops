@@ -1,4 +1,5 @@
 import { supabase } from '@/lib/supabase';
+import { taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
 
 function currency(value: number | null) {
@@ -122,21 +123,36 @@ export async function updateMatterRecord(matterId: string, updates: Partial<Matt
   if (error) throw error;
 }
 
-export async function updateTaskRecord(taskId: string, status: Task['status']) {
-  const { error } = await supabase.from('tasks').update({ status }).eq('id', taskId);
+export async function fetchTaskRecord(taskId: string): Promise<Task> {
+  const { data, error } = await supabase.from('tasks').select(taskColumns).eq('id', taskId);
   if (error) throw error;
+  return verifiedTaskRows(data, taskId);
 }
 
-export async function createTaskRecord(task: Omit<Task, 'id'>) {
-  const { error } = await supabase.from('tasks').insert({
-    matter_id: task.matterId,
-    title: task.title,
-    owner: task.owner,
-    due_at: task.due === 'No due date' ? null : task.due,
-    priority: task.priority,
-    status: task.status,
-  });
+export async function updateTaskRecord(taskId: string, status: Task['status'], before: Task): Promise<Task> {
+  taskKey(before);
+  if (before.id !== taskId) throw new Error('Task identity changed.');
+  const expected = { ...before, status };
+  taskKey(expected);
+  const { data, error } = await supabase.from('tasks').update({ status }).eq('id', taskId).eq('matter_id', before.matterId).eq('status', before.status).select(taskColumns);
   if (error) throw error;
+  verifiedTaskRows(data, taskId, expected);
+  const after = await fetchTaskRecord(taskId);
+  if (taskKey(after) !== taskKey(expected)) throw new Error('Task update readback did not match.');
+  return after;
+}
+
+export async function createTaskRecord(task: Task): Promise<Task> {
+  taskKey(task);
+  const { data, error } = await supabase.from('tasks').insert({
+    id: task.id, matter_id: task.matterId, title: task.title, owner: task.owner,
+    due_at: task.due === 'No due date' ? null : task.due, priority: task.priority, status: task.status,
+  }).select(taskColumns);
+  if (error) throw error;
+  verifiedTaskRows(data, task.id, task);
+  const after = await fetchTaskRecord(task.id);
+  if (taskKey(after) !== taskKey(task)) throw new Error('Task creation readback did not match.');
+  return after;
 }
 
 export async function createMatterRecord(input: {
