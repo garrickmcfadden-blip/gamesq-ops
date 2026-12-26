@@ -1,4 +1,5 @@
 'use client';
+import { CalendarPack } from './calendar-pack';
 import { useMemo,useState } from 'react';
 import { useMissionControl } from '@/lib/store';
 import { calendarReminder,listAgenda,type AgendaEntry } from '@/lib/agenda';
@@ -39,9 +40,10 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
  }
  return <section className="workspace-card desk-agenda">
    <div className="desk-range">{ranges.map((name,i)=><button key={name} type="button" aria-pressed={range===name} onClick={()=>{setRange(name);setLimit(40);setQuery('');}}>{name} <b>{groups[i].length}</b></button>)}</div>
-   <div className="desk-sub"><p>Open tasks, upcoming events and dates to verify. Compare recorded dates and calculated targets with the official calendar.</p>
+   <div className="desk-sub"><p>Verify recorded dates and internal targets against the official calendar.</p>
      <input aria-label="Filter agenda" placeholder="Client, owner or title" type="search" value={query} onChange={e=>{setLimit(40);setQuery(e.target.value);}}/></div>
-   <p className="desk-privacy">Calendar files omit client details. Import a file into your calendar to request a one-day alert. Later changes do not sync.</p>
+   <p className="desk-privacy">Save .ics requests a one-day alert. Import it and check your calendar. Changes do not sync.</p>
+   <CalendarPack today={today} entries={list}/>
    <div aria-live="polite">{downloaded&&<p className="desk-success">{downloaded}</p>}</div>
    {!filtered.length&&<p className="desk-sub">No matching entries. Check your calendar independently.</p>}
    {filtered.slice(0,limit).map((e,i)=>{

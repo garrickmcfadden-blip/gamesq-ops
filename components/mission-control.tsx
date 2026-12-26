@@ -1,16 +1,15 @@
 'use client';
 
+import { taskCreationDue } from '@/lib/task-saves';
 import { DeskSearch, Icon, views, type View } from '@/components/desk-search';
 import { NetComparison } from '@/components/net-comparison';
 import { AgendaAlerts } from '@/components/agenda-alerts';
 import { Agenda } from '@/components/agenda';
+import { CommunicationEntry } from '@/components/communication-entry';
 import { MatterHistory } from '@/components/matter-history';
 import { Readiness } from '@/components/readiness';
 import { useSignOut } from '@/components/auth-gate';
-import { useRef } from 'react';
-const sections = ['Overview', 'Tasks', 'History', 'Dates & records', 'Details', 'Money'] as const;
-type Section = typeof sections[number];
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import Image from 'next/image';
 import { DailyBrief, useLocalDay } from '@/components/daily-brief';
 import { useAttorneyView } from '@/components/auth-gate';
@@ -39,6 +38,9 @@ const panels = {
   feed: panel('Command Feed', 'Operational updates across the firm'),
   detail: panel('Matter Workspace', 'Selected matter, next move, blockers, notes, and live task controls'),
 };
+
+const sections = ['Overview', 'Tasks', 'History', 'Dates & records', 'Details', 'Money'] as const;
+type Section = typeof sections[number];
 
 const stageOrder: Stage[] = ['Intake', 'Treatment', 'Demand', 'Litigation', 'Resolution'];
 
@@ -138,7 +140,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState } = useMissionControl();
 
   const [activeView, setActiveView] = useState<View>('queue');
   const [section,setSection] = useState<Section>('Overview');
@@ -172,6 +174,8 @@ export function MissionControl() {
   const [moneyForm, setMoneyForm] = useState({ status: '', amount: '', next: '' });
   const [noteBody, setNoteBody] = useState('');
   const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: '', time: '' });
+  const [savingEvent,setSavingEvent]=useState(false);
+  const [eventIssue,setEventIssue]=useState('');
   const [editingEventId, setEditingEventId] = useState<string | null>(null);
   const [editingWaitingId, setEditingWaitingId] = useState<string | null>(null);
   const [editingMoneyId, setEditingMoneyId] = useState<string | null>(null);
@@ -259,7 +263,7 @@ export function MissionControl() {
     if(focusStat==='Tracked amounts')return money.filter(item=>item.matterId===m.id).map(item=>({...shared,action:item.status+' · '+(item.next||'Check status'),age:item.amount}));
     if(!focusStat || (focusStat==='Urgent items' && !urgentMatterIds.has(m.id)))return [];
     const overdue=tasks.filter(t=>t.matterId===m.id&&t.status!=='done'&&taskUrgencyWeight(t.due,today)>=100).sort((a,b)=>a.due.localeCompare(b.due))[0];
-    return [{...shared,owner:overdue?.owner||shared.owner,action:overdue?.title||m.nextAction||'Check next action',
+    return [{...shared,action:overdue ? overdue.title+' · Task owner '+overdue.owner : m.nextAction||'Check next action',
       age:overdue?'Past due · '+formatTaskDue(overdue.due):m.statute?'Statute · '+formatDateDisplay(m.statute):m.priority+' priority'}];
   });
   const pipeline = useMemo(() => stageOrder.map((stage) => {
@@ -361,7 +365,7 @@ export function MissionControl() {
       if(matterId!==selectedMatter?.id) {
         setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
         setNoteBody('');setContactForm({name:'',role:'client',phone:'',email:''});
-        setActivityForm({type:'note',summary:''});setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});
+        setActivityForm({type:'note',summary:''});setEventIssue('');setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
       }
@@ -381,6 +385,7 @@ export function MissionControl() {
     const due = newTaskDue ? (newTaskTime ? `${newTaskDue}T${newTaskTime}:00` : `${newTaskDue}T09:00:00`) : 'No due date';
     if (await createTask({ matterId: selectedMatter.id, title: newTaskTitle.trim(), owner: newTaskOwner, due, priority: 'medium', status: 'open' }, 'matter')) {
       setNewTaskTitle('');
+      setNewTaskDue('');
       setNewTaskTime('');
     }
   }
@@ -403,7 +408,7 @@ export function MissionControl() {
     const pending = taskSaves.recovery.find(row => row.id === id);
     if (await recoverTaskSave(id) && pending?.kind === 'create') {
       if (pending.source === 'queue') setQueueTaskTitle('');
-      else if (pending.source === 'matter') { setNewTaskTitle(''); setNewTaskTime(''); }
+      else if (pending.source === 'matter') { setNewTaskTitle(''); setNewTaskDue(''); setNewTaskTime(''); }
     }
   }
 
@@ -419,16 +424,22 @@ export function MissionControl() {
     setShowNewMatter(false);
   }
 
-  function submitEvent() {
-    if (!eventForm.title.trim()) return;
-    const startsAt = eventForm.date ? (eventForm.time ? `${eventForm.date}T${eventForm.time}:00` : `${eventForm.date}T09:00:00`) : undefined;
-    if (editingEventId) {
-      updateEvent(editingEventId, { title: eventForm.title, kind: eventForm.kind, startsAt });
-      setEditingEventId(null);
-    } else {
-      createEvent({ matterId: selectedMatter?.id, title: eventForm.title, kind: eventForm.kind, startsAt });
+  async function submitEvent() {
+    if (!eventForm.title.trim() || !selectedMatter || savingEvent) return;
+    if (eventForm.time && !eventForm.date) { setEventIssue('Choose a date for this time.');return; }
+    let startsAt:string|undefined;
+    if (eventForm.date) {
+      try { startsAt = taskCreationDue(eventForm.date+'T'+(eventForm.time||'09:00')+':00'); }
+      catch {setEventIssue('Check the date and time in your local time zone.');return;}
     }
-    setEventForm({ title: '', kind: 'Event', date: '', time: '' });
+    setSavingEvent(true);
+    setEventIssue('');
+    const data={title:eventForm.title.trim(),kind:eventForm.kind.trim()||'Event',startsAt};
+    const ok=editingEventId?await updateEvent(editingEventId,data):await createEvent({matterId:selectedMatter.id,...data});
+    setSavingEvent(false);
+    if(!ok){setEventIssue('Save unconfirmed. Check case events and the calendar before retrying.');return;}
+    setEditingEventId(null);
+    setEventForm({title:'',kind:'Event',date:'',time:''});
   }
 
   function askConfirm(title: string, message: string, action: () => void) {
@@ -764,6 +775,8 @@ export function MissionControl() {
 
                 </>}
                 {section==='History' && <div className="workspace-activity">
+                  {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry key={selectedMatter.id} matter={selectedMatter} today={today} onSave={createActivity}/>}
+                  {touchState==='unconfirmed' && <p className="brief-alert" role="alert">Activity save unconfirmed. Reload and check the history before trying again.</p>}
                   <MatterHistory matter={selectedMatter} onFollowUp={openCapture}/>
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                 <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Activity</h4>
@@ -780,10 +793,11 @@ export function MissionControl() {
                   <textarea value={activityForm.summary} onChange={(e) => setActivityForm({ ...activityForm, summary: e.target.value })} placeholder="Summary" className="min-h-24 rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Summary" />
                 </div>
                 <button
-                  onClick={() => {
-                    if (selectedMatter && activityForm.summary.trim()) {
-                      createActivity({ matterId: selectedMatter.id, ...activityForm });
-                      setActivityForm({ type: 'note', summary: '' });
+                  disabled={!activityForm.summary.trim() || touchState!=='idle'}
+                  onClick={async() => {
+                    const draft=activityForm;
+                    if(await createActivity({matterId:selectedMatter.id,...draft})) {
+                      setActivityForm(value=>value===draft ? {type:'note',summary:''} : value);
                     }
                   }}
                   className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
@@ -861,27 +875,33 @@ export function MissionControl() {
                 </div>
 
 <Card className="workspace-calendar" title="Case events" subtitle="Only events attached to this matter appear here.">
-              <div className="space-y-4">
-                <div>
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Today</div>
-                  <div className="space-y-3">{eventBuckets.today.length ? eventBuckets.today.map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No events today.</div>}</div>
-                </div>
-                <div>
-                  <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Upcoming</div>
-                  <div className="space-y-3">{eventBuckets.upcoming.length ? eventBuckets.upcoming.map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No upcoming events.</div>}</div>
-                </div>
-                {eventBuckets.undated.length ? <div><div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Undated</div><div className="space-y-3">{eventBuckets.undated.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="flex w-full items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time || 'No date'}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button>)}</div></div> : null}
-              </div>
-              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Event</h4>
+              {(['today','upcoming','undated'] as const).map(group=><div className="event-block" key={group}>
+                <h4>{group==='today'?'Today':group==='upcoming'?'Upcoming':'Undated'}</h4>
+                {!eventBuckets[group].length && <p>No {group==='undated'?'undated ':group==='upcoming'?'upcoming ':''}events{group==='today'?' today':''}.</p>}
+                {eventBuckets[group].map(item=><div key={item.id} className="event-row">
+                  <span><strong>{item.title}</strong><small>{item.time||'Date not set'} · {item.type}</small></span>
+                  <button disabled={savingEvent} onClick={()=>{
+                    setEventIssue('');setEditingEventId(item.id);setEventForm(editEventFormValue(item));
+                    requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#event-editor input')?.focus());
+                  }}>Edit</button>
+                  <button disabled={savingEvent} onClick={()=>askConfirm('Delete event?',item.title+' will be removed from this matter.',()=>{
+                    if(editingEventId===item.id){setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});}
+                    void deleteEvent(item.id);
+                  })}>Delete</button>
+                </div>)}
+              </div>)}
+              <fieldset disabled={savingEvent} id="event-editor" className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
+                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingEventId?'Edit event':'Add event'}</h4>
+                <p className="desk-sub">Times are local. A date without a time uses 9 AM. Undated events stay in this file.</p>
+                {eventIssue&&<p role="alert">{eventIssue}</p>}
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <input value={eventForm.title} onChange={(e) => setEventForm({ ...eventForm, title: e.target.value })} placeholder="Event title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event title" />
                   <input value={eventForm.kind} onChange={(e) => setEventForm({ ...eventForm, kind: e.target.value })} placeholder="Type" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Type" />
                   <input type="date" value={eventForm.date} onChange={(e) => setEventForm({ ...eventForm, date: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event date" />
                   <input type="time" value={eventForm.time} onChange={(e) => setEventForm({ ...eventForm, time: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Event time" />
                 </div>
-                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
-              </div>
+                <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEventIssue(''); setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
+              </fieldset>
             </Card>
 
                 <div className="workspace-workflow-fields">

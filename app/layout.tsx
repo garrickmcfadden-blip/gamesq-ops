@@ -5,6 +5,8 @@ import './readiness.css';
 import './history.css';
 import './agenda-alerts.css';
 import './desk.css';
+import './calendar-pack.css';
+import './communication-entry.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

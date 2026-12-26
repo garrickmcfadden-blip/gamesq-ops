@@ -64,3 +64,10 @@ test('future dates sort nearest first and filters run across all entries before 
   assert.deepEqual(ids(filterHistory(rows, today, 'Example 24 waiting', 'Tasks', 'Undated')), ['task-24']);
   assert.deepEqual(ids(filterHistory(rows, today, 'Example 24', 'Tasks', 'Through today')), []);
 });
+test('reported text message date is distinct from creation date',()=>{
+ const {buildMatterHistory}=require('../lib/matter-history');
+ const rows=buildMatterHistory({id:'i',notes:[]},{activity:[{matterId:'i',id:'one',type:'note',
+  createdAt:'2026-12-26',summary:'Inbound text · 2026-12-15 · Returned message'}],tasks:[],milestones:[],events:[]});
+ const row=rows.find(r=>r.id==='activity-one');
+ assert.equal(row.day,'2026-12-26');assert.equal(row.label,'Inbound text');assert.equal(row.communication,true);
+});

@@ -1,0 +1,43 @@
+.comm-entry { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px; font-size:13px; }
+.comm-entry > span { color:#236045; }
+.comm-entry button { border:1px solid #c6d1df; border-radius:7px; padding:7px 12px; font-weight:600; }
+.comm-entry .comm-launch { color:#143762; background:#f2f6fc; }
+.comm-entry .comm-launch span { font-size:16px; color:#b63810; margin-right:5px; }
+.comm-entry button:hover:not(:disabled) { background:#e7edf6; }
+.comm-entry .comm-dialog {
+  width:min(540px,calc(100vw - 24px)); margin:auto; max-height:92dvh; overflow:auto;
+  padding:clamp(16px,4vw,24px); background:white; color:#0f183e; font-size:13px; line-height:1.5;
+  border:1px solid #dce2ee; border-radius:14px; box-shadow:0 20px 60px #0f183e33;
+  overscroll-behavior:contain; overflow-wrap:anywhere;
+}
+.comm-dialog::backdrop { background:rgba(11,22,49,.5); }
+.comm-dialog h3 { font-size:21px; font-weight:650; }
+.comm-client { font-size:15px; color:#425877; margin:2px 0 16px; }
+.comm-dialog fieldset, .comm-dialog label { display:grid; min-width:0; gap:4px; }
+.comm-dialog fieldset { gap:11px; }
+.comm-dialog label { font-weight:600; }
+.comm-fields { display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:9px; }
+.comm-entry .comm-dialog :is(input[hidden]) { display:none; }
+.comm-entry .comm-dialog label textarea { min-height:65px; resize:vertical; }
+.comm-dialog .comm-confirm, .comm-import, .comm-actions, .comm-choice {
+  display:flex; align-items:center; gap:6px 10px;
+}
+.comm-import, .comm-actions, .comm-choice { flex-wrap:wrap; }
+.comm-import { color:#4c607a; font-size:12px; }
+.comm-import > span { flex:1 1 180px; }
+.comm-import button { color:#1b4775; }
+.comm-choice { width:100%; background:#f1f6fd; border-radius:8px; padding:10px; }
+.comm-choice span { width:100%; font-weight:600; }
+.comm-preview { border-left:3px solid #ed541e; background:#f5f7fb; padding:10px 12px; }
+.comm-preview p { font-size:14px; margin-top:3px; }
+.comm-dialog .comm-confirm input[type=checkbox] { width:18px; height:18px; min-height:18px; flex:none; }
+.comm-dialog [role=alert] { color:#942713; margin-block:9px; }
+.comm-actions { justify-content:flex-end; margin-top:14px; }
+.comm-actions .comm-save { background:#122349; color:white; border-color:#122349; }
+.comm-actions .comm-save:hover:not(:disabled) { background:#27456e; }
+@media (max-width:550px) {
+  .comm-fields { grid-template-columns:1fr 1fr; }
+  .comm-fields label:last-child { grid-column:1/-1; }
+  .comm-entry .comm-dialog label :is(select, input[type=date], textarea) { font-size:16px; }
+  .comm-entry button { min-height:44px; }
+}

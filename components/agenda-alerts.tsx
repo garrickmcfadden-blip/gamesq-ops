@@ -48,9 +48,11 @@ export function AgendaAlerts({today}: {today: string}) {
     };
   }, [active, today, matters, milestones, tasks, events]);
 
-  return <section className="agenda-alerts" aria-label="Browser reminders">
+  return <details className="alert-disclosure">
+    <summary>Browser reminders <span>{status[state]}</span></summary>
+    <section className="agenda-alerts" aria-label="Browser reminders">
     <div>
-      <h2>Browser reminders <span role="status">{status[state]}</span></h2>
+      <span className="sr-only" role="status">{status[state]}</span>
       <p id={description}>Counts of open tasks due through today, today’s events and recorded dates. One summary now, then after 8 AM local time on days with items. Keep this tab open and signed in. Delivery depends on your browser and device. Verify your calendar separately.</p>
     </div>
     <button type="button" aria-describedby={description}
@@ -58,5 +60,5 @@ export function AgendaAlerts({today}: {today: string}) {
       onClick={() => active ? session.current?.disable() : void session.current?.enable()}>
       {active ? 'Turn off reminders' : 'Enable reminders'}
     </button>
-  </section>;
+  </section></details>;
 }

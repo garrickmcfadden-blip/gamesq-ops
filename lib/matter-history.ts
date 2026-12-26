@@ -1,3 +1,4 @@
+import { parseCommunication } from './communication-entry';
 import { localDay } from './calendar-day';
 import { touchLabels, touchText, type TouchKind } from './daily-brief';
 import type { Matter, MatterMilestone, MissionControlSeed } from './types';
@@ -76,13 +77,14 @@ export function buildMatterHistory(matter: Matter, { tasks, events, activity, mi
       ...when(note.createdAt, 'Created') });
   }
   for (const item of activity.filter(belongs)) {
+    const communication = parseCommunication(item);
     const day = localDay(item.summary?.slice(-10));
     const touch = item.type === 'note' && day && (Object.keys(touchLabels) as TouchKind[])
       .find(kind => item.summary === touchText(kind, day));
     // Group by the log timestamp. A completed conversation can have a different reported day.
     entries.push({ id: 'activity-' + item.id, type: 'Activity',
-      communication: !!touch || item.type === 'call' || item.type === 'email',
-      label: touch ? (touch === 'sent' ? 'Carrier update' : 'Client contact') : item.type === 'note' ? 'Activity note' : item.type,
+      communication: !!communication || !!touch || item.type === 'call' || item.type === 'email',
+      label: communication?.label ?? (touch ? (touch === 'sent' ? 'Carrier update' : 'Client contact') : item.type === 'note' ? 'Activity note' : item.type),
       summary: item.summary || 'No summary recorded', ...when(item.createdAt, 'Logged') });
   }
   for (const task of tasks.filter(belongs)) {

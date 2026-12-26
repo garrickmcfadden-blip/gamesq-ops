@@ -1,0 +1,54 @@
+.calendar-pack {
+  color: var(--ws-ink, #101b3c);
+  margin: 8px 0 14px;
+  background: #f5f7fa;
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  padding: 0 15px;
+}
+.calendar-pack summary {
+  min-height: 44px;
+  cursor: pointer;
+  padding: 11px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 640;
+}
+.calendar-pack summary::marker { color: #ae370b; }
+.calendar-pack summary span, .calendar-pack h3 span {
+  margin-left: 8px;
+  display: inline-block;
+  color: var(--ws-muted, #54637c);
+  font-size: 13px;
+  font-weight: 500;
+}
+.calendar-pack p { font-size: 13px; color: #4c5d76; line-height: 1.5; }
+.calendar-pack > p:first-of-type { margin-bottom: 12px; }
+.calendar-pack-option {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  padding: 14px 0;
+  border-top: 1px solid #dce4ef;
+}
+.calendar-pack-option > div { flex: 1 1 320px; min-width: 0; }
+.calendar-pack-option h3 { font-size: 14px; font-weight: 620; margin-bottom: 3px; }
+.calendar-pack-option button {
+  min-height: 44px;
+  flex: 0 1 214px;
+  font-weight: 600;
+  font-size: 13px;
+  border-radius: 8px;
+  border: 1px solid #bdc9db;
+  background: #fff;
+  padding: 9px 12px;
+}
+.calendar-pack-option button:hover:not(:disabled) { border-color: #8e310a; color: #8e310a; }
+.calendar-pack-option button:disabled { color: #586681; cursor: default; background: transparent; opacity: 1; }
+.calendar-pack :is(summary, button):focus-visible { outline: 3px solid #163974; outline-offset: 2px; }
+.calendar-pack [role=status]:not(:empty) { padding: 0 0 14px; color: #17355e; font-weight: 540; }
+@media (max-width: 600px) {
+  .calendar-pack-option button { flex-basis: 100%; }
+  .calendar-pack summary span, .calendar-pack h3 span { display: block; margin-left: 0; }
+}

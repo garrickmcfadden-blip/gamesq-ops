@@ -205,58 +205,52 @@ export async function createMatterRecord(input: {
 }
 
 export async function createContactRecord(input: { matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) {
-  const { error } = await supabase.from('contacts').insert({
+  const { data, error } = await supabase.from('contacts').insert({
     matter_id: input.matterId,
     name: input.name,
     role: input.role,
     phone: input.phone || null,
     email: input.email || null,
-  });
-  if (error) throw error;
+  }).select('id,matter_id').single();
+  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
+  return data.id as string;
 }
 
 export async function createWaitingItemRecord(input: { matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) {
-  const { error } = await supabase.from('waiting_items').insert({
+  const { data, error } = await supabase.from('waiting_items').insert({
     matter_id: input.matterId,
     subject: input.subject,
     waiting_on: input.waitingOn,
     age_label: input.age || null,
     next_step: input.next || null,
-  });
-  if (error) throw error;
+  }).select('id,matter_id').single();
+  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
+  return data.id as string;
 }
 
 // A dated operational entry only. Never write an attorney assessment into the shared feed.
-export async function saveTouch(matterId: string, summary: string): Promise<ActivityItem> {
+export async function saveTouch(matterId: string, summary: string, type: ActivityItem['type'] = 'note'): Promise<ActivityItem> {
   const id = crypto.randomUUID();
   const { data, error } = await supabase.from('activity_log')
-    .insert({ id, matter_id: matterId, activity_type: 'note', summary })
+    .insert({ id, matter_id: matterId, activity_type: type, summary })
     .select('id,matter_id,activity_type,summary,created_at');
   const row = data?.[0];
   if (error || data?.length !== 1 || row?.id !== id || row?.matter_id !== matterId ||
-      row?.activity_type !== 'note' || row?.summary !== summary || !row?.created_at) {
+      row?.activity_type !== type || row?.summary !== summary || !row?.created_at) {
     throw new Error('Unconfirmed activity');
   }
-  return { id, matterId, type: 'note', summary, createdAt: row.created_at };
-}
-
-export async function createActivityRecord(input: { matterId: string; type: ActivityItem['type']; summary: string }) {
-  const { error } = await supabase.from('activity_log').insert({
-    matter_id: input.matterId,
-    activity_type: input.type,
-    summary: input.summary,
-  });
-  if (error) throw error;
+  return { id, matterId, type, summary, createdAt: row.created_at };
 }
 
 export async function createMoneyItemRecord(input: { matterId: string; status: string; amount?: string; next?: string }) {
-  const { error } = await supabase.from('money_items').insert({
+  const { data, error } = await supabase.from('money_items').insert({
     matter_id: input.matterId,
     status: input.status,
     amount: numericCurrency(input.amount),
     next_step: input.next || null,
-  });
-  if (error) throw error;
+  }).select('id,matter_id').single();
+  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
+  return data.id as string;
 }
 
 export async function createMatterNoteRecord(input: { matterId: string; body: string }) {
@@ -269,13 +263,14 @@ export async function createMatterNoteRecord(input: { matterId: string; body: st
 }
 
 export async function createEventRecord(input: { matterId?: string; title: string; kind: string; startsAt?: string }) {
-  const { error } = await supabase.from('events').insert({
+  const { data, error } = await supabase.from('events').insert({
     matter_id: input.matterId || null,
     title: input.title,
     kind: input.kind,
     starts_at: input.startsAt || null,
-  });
-  if (error) throw error;
+  }).select('id,matter_id').single();
+  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
+  return data.id as string;
 }
 
 export async function upsertMatterMilestoneRecord(matterId: string, updates: Partial<MatterMilestone>) {
@@ -391,16 +386,16 @@ export async function deleteMatterNoteRecord(noteId: string) {
 }
 
 export async function updateEventRecord(eventId: string, input: { title: string; kind: string; startsAt?: string }) {
-  const { error } = await supabase.from('events').update({ title: input.title, kind: input.kind, starts_at: input.startsAt || null }).eq('id', eventId);
-  if (error) throw error;
+  const { data, error } = await supabase.from('events').update({ title: input.title, kind: input.kind, starts_at: input.startsAt || null }).eq('id', eventId).select('id').single();
+  if (error || data?.id !== eventId) throw new Error('Update not confirmed.');
 }
 
 export async function updateWaitingItemRecord(waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) {
-  const { error } = await supabase.from('waiting_items').update({ subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null, next_step: input.next || null }).eq('id', waitingItemId);
-  if (error) throw error;
+  const { data, error } = await supabase.from('waiting_items').update({ subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null, next_step: input.next || null }).eq('id', waitingItemId).select('id').single();
+  if (error || data?.id !== waitingItemId) throw new Error('Update not confirmed.');
 }
 
 export async function updateMoneyItemRecord(moneyItemId: string, input: { status: string; amount?: string; next?: string }) {
-  const { error } = await supabase.from('money_items').update({ status: input.status, amount: numericCurrency(input.amount), next_step: input.next || null }).eq('id', moneyItemId);
-  if (error) throw error;
+  const { data, error } = await supabase.from('money_items').update({ status: input.status, amount: numericCurrency(input.amount), next_step: input.next || null }).eq('id', moneyItemId).select('id').single();
+  if (error || data?.id !== moneyItemId) throw new Error('Update not confirmed.');
 }

@@ -118,3 +118,12 @@
 @container brief (max-width:730px) {
   .daily-brief .brief-contact>span::before {content:'Last conversation · '}
 }
+.event-block {padding-block:12px;border-bottom:1px solid #e0e7f0;font-size:14px}
+.event-block h4 {font-size:13px;font-weight:640;margin-bottom:8px}
+.event-block p,.event-row small {font-size:13px;color:#556781}
+.event-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.event-row span {flex:1 1 180px;min-width:0;display:grid;overflow-wrap:anywhere}
+.event-row button {padding:6px 12px;min-height:42px;font-size:13px;border-radius:7px;border:1px solid #dce2eb}
+.event-row button:last-child {color:#a93220}
+#event-editor {min-width:0}
+#event-editor [role=alert] {color:#903412}
