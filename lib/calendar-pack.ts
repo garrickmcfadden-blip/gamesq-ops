@@ -2,6 +2,7 @@ import type { AgendaEntry } from './agenda';
 import { dayGap, localDay } from './calendar-day';
 
 type Slot = Pick<AgendaEntry, 'day' | 'kind'>;
+const included = (kind: Slot['kind']) => kind === 'Task' || kind === 'Event' || kind === 'Recorded';
 
 function plusDays(day: string, offset: number) {
   if (!day || localDay(day) !== day) throw new Error('Invalid calendar day');
@@ -17,7 +18,7 @@ export function calendarWindow(today: string, entries: readonly Slot[]) {
   const last = plusDays(today, 14);
   const days = new Set<string>();
   for (const {kind, day} of entries) {
-    if (kind !== 'Task' && kind !== 'Event' && kind !== 'Recorded') continue;
+    if (!included(kind)) continue;
     const gap = dayGap(today, day);
     if (gap >= 1 && gap <= 14) days.add(day);
   }
@@ -71,4 +72,77 @@ export function weekdayReview(now = new Date()) {
 
 export function agendaSnapshot(today: string, entries: readonly Slot[], now = new Date()) {
   return calendar(calendarWindow(today, entries).days, false, now);
+}
+
+export type Snapshot = ReturnType<typeof calendarWindow>;
+export type SavedSnapshot = Snapshot | 'invalid' | 'unavailable' | null;
+export const storageKey = 'gamesq.calendar-window.v1';
+
+// A browser profile can be shared. The one allowed record is a 14-day
+// window and a sorted set of dates. Refuse timestamps, malformed dates,
+// unexpected fields and unbounded data, including from another tab.
+function decode(raw: string | null): SavedSnapshot {
+  if (raw === null) return null;
+  if (raw.length > 300) return 'invalid';
+  try {
+    const value = JSON.parse(raw);
+    const { first, last, days } = value;
+    const iso = (v: unknown): v is string =>
+      typeof v === 'string' && v.length === 10 && localDay(v) === v;
+    if (Object.keys(value).length !== 3 || !iso(first) || !iso(last) || dayGap(first, last) !== 13 ||
+        !Array.isArray(days) || !days.length || days.length > 14 ||
+        !days.every((day, i) => iso(day) && day >= first && day <= last && (!i || days[i-1] < day))) {
+      return 'invalid';
+    }
+    return {first, last, days};
+  } catch {
+    return 'invalid';
+  }
+}
+
+type LocalStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+export function snapshotStore(storage: () => LocalStorage) {
+  return {
+    read(): SavedSnapshot {
+      try { return decode(storage().getItem(storageKey)); }
+      catch { return 'unavailable'; }
+    },
+    write({first, last, days}: Snapshot) {
+      try {
+        const raw = JSON.stringify({first, last, days});
+        if (decode(raw) === 'invalid') return false;
+        storage().setItem(storageKey, raw);
+        return true;
+      } catch { return false; }
+    },
+    clear() {
+      try { storage().removeItem(storageKey); return true; }
+      catch { return false; }
+    },
+  };
+}
+
+export function compareSnapshot(saved: Snapshot, today: string, entries: readonly Slot[]) {
+  const current = calendarWindow(today, entries);
+  const within = (day: string) => day >= saved.first && day <= saved.last;
+  const missing = current.days.filter(day => !saved.days.includes(day));
+  const added = missing.filter(within);
+  const outside = missing.filter(day => !within(day));
+  const removed = saved.days.filter(day =>
+    day >= current.first && day <= current.last && !current.days.includes(day));
+  // Today may have been covered at export. Never generate a retroactive
+  // reminder for it or flag elapsed dates as removed.
+  const nowListed = entries.some(e => e.day === today && included(e.kind));
+  const changedToday = within(today) && nowListed !== saved.days.includes(today);
+  const status = saved.last < today ? 'expired' : saved.last === today ? 'ends today'
+    : saved.first !== current.first ? 'shifted' : 'current';
+  return {added, outside, removed, missing, changedToday, nowListed, status, current};
+}
+
+export function snapshotRepair(saved: Snapshot, today: string, entries: readonly Slot[], now = new Date()) {
+  const {current, missing, removed} = compareSnapshot(saved, today, entries);
+  // Removing an entry from the agenda cannot remove an imported event.
+  // Preserve those requests to avoid duplicating them if a date returns.
+  const record = {...current, days: [...current.days, ...removed].sort()};
+  return {record, text: calendar(missing, false, now)};
 }

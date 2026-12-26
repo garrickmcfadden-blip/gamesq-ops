@@ -41,3 +41,36 @@
   .comm-entry .comm-dialog label :is(select, input[type=date], textarea) { font-size:16px; }
   .comm-entry button { min-height:44px; }
 }
+
+/* Keep local date review collapsed until the user chooses it. */
+.comm-entry .comm-review {
+  flex:1 0 100%;
+  min-width:0;
+  padding:14px;
+  background:#f6f8fc;
+  border:1px solid #dce3ee;
+  border-radius:10px;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.comm-entry .comm-review [hidden], .comm-entry .comm-review[hidden] { display:none; }
+.comm-review > strong { font-size:14px; }
+.comm-review p { color:#435672; margin-top:4px; }
+.comm-review > button { background:white; margin:10px 0 0; }
+.comm-review [role=status]:not(:empty), .comm-review details { margin-top:12px; }
+.comm-review summary { cursor:pointer; color:#19456f; font-weight:560; padding-block:6px; }
+.comm-days { max-height:235px; overflow-y:auto; padding:3px; margin-top:5px; }
+.comm-days li {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:5px;
+  padding:6px 2px;
+  border-top:1px solid #dce3ee;
+  color:#435672;
+}
+.comm-days time { color:#0f183e; font-variant-numeric:tabular-nums; font-weight:600; }
+.comm-days button { padding:5px 10px; color:#143762; background:white; }
+.comm-entry > button[aria-expanded=true] { background:#f6f8fc; border-color:#9cb3ce; }
+@media (pointer:coarse) { .comm-review summary, .comm-review button { min-height:44px; } }

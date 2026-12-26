@@ -63,3 +63,102 @@ test('invalid or empty windows never export blank calendars',()=>{
   assert.throws(()=>weekdayReview(new Date(NaN)));
   assert.equal(calendarWindow('2028-02-15',[]).last,'2028-02-29');
 });
+
+const {snapshotStore, compareSnapshot, snapshotRepair, storageKey} = require('../lib/calendar-pack');
+const original = calendarWindow(today, [row('2027-12-28'), row('2027-12-31'), row('2028-01-04')]);
+
+test('only an explicit save stores the generic window, with no identifiers, categories, labels, times or counts', () => {
+  const map = new Map([['unrelated', 'untouched']]);
+  const store = snapshotStore(() => ({
+    getItem: key => map.get(key) ?? null,
+    setItem: (key, value) => map.set(key, value),
+    removeItem: key => map.delete(key)
+  }));
+  assert.equal(store.read(), null);
+  assert.equal(map.size, 1);
+  assert(store.write({...original, ...row(today), metadata:{name:'private'}}));
+  assert.deepEqual(JSON.parse(map.get(storageKey)),{
+    first:'2027-12-28', last:'2028-01-10', days:['2027-12-28','2027-12-31','2028-01-04']
+  });
+  assert.deepEqual(store.read(), original);
+  assert.equal(store.write({...original,days:[clock.toISOString()]}), false);
+  assert.deepEqual(store.read(), original);
+  assert(store.clear());
+  assert.equal(store.read(), null);
+  assert.deepEqual([...map], [['unrelated','untouched']]);
+});
+
+test('corrupt browser data and blocked storage do not become active comparisons', () => {
+  const unavailable = snapshotStore(() => { throw Error('blocked'); });
+  assert.equal(unavailable.read(), 'unavailable');
+  assert.equal(unavailable.write(original), false);
+  assert.equal(unavailable.clear(), false);
+  const invalid = [
+    'null', 'bad json', ' '.repeat(301), JSON.stringify({...original, client:'unknown'}),
+    JSON.stringify({...original, first:'2027-12-27'}),
+    ...[[], [null], ['2027-12-28T00:00:00Z'], ['2027-12-32'], ['2028-01-11'],
+      ['2027-12-28','2027-12-28'], ['2028-01-01','2027-12-28']].map(days=>JSON.stringify({...original,days}))
+  ];
+  for(const raw of invalid) {
+    assert.equal(snapshotStore(()=>({getItem:()=>raw})).read(),'invalid');
+  }
+});
+
+test('same-day edits, duplicate rows and internal targets never signal a new date', () => {
+  const entries = original.days.map(day=>row(day,'Task'));
+  entries.push(row(original.days[0],'Recorded'),row('2028-01-02','Target'));
+  const diff = compareSnapshot(original,today,entries);
+  assert.equal(diff.status,'current');
+  assert.deepEqual(diff.missing,[]);
+  assert.deepEqual(diff.removed,[]);
+  assert.equal(diff.changedToday,false);
+  assert.throws(()=>snapshotRepair(original,today,entries,clock));
+});
+
+test('repair only requests newly occupied days, preserving old removals if a date returns', () => {
+  const entries = [row('2027-12-28'), row('2027-12-31'), row('2028-01-02'), row('2028-01-02','Task')];
+  const diff = compareSnapshot(original,today,entries);
+  assert.deepEqual(diff.added,['2028-01-02']);
+  assert.deepEqual(diff.removed,['2028-01-04']);
+  assert.deepEqual(diff.outside,[]);
+  const repair = snapshotRepair(original,today,entries,clock);
+  checkFormat(repair.text,1);
+  assert.equal(repair.text,agendaSnapshot(today,[row('2028-01-02')],clock));
+  assert.deepEqual(repair.record.days,['2027-12-28','2027-12-31','2028-01-02','2028-01-04']);
+  const after = compareSnapshot(repair.record,today,entries);
+  assert.deepEqual(after.missing,[]);
+  assert.deepEqual(after.removed,['2028-01-04']);
+  entries.push(row('2028-01-04'));
+  assert.deepEqual(compareSnapshot(repair.record,today,entries).removed,[]);
+  assert.throws(()=>snapshotRepair(repair.record,today,entries,clock));
+});
+
+test('as the window moves, distinguish changes in it, beyond it and today without treating the past as removed', () => {
+  const now='2027-12-30';
+  const entries=[row(now),row('2027-12-31'),row('2028-01-03'),row('2028-01-12'),row('2028-01-14')];
+  const diff=compareSnapshot(original,now,entries);
+  assert.equal(diff.status,'shifted');
+  assert(diff.changedToday && diff.nowListed);
+  assert.deepEqual(diff.added,['2028-01-03']);
+  assert.deepEqual(diff.outside,['2028-01-12']);
+  assert.deepEqual(diff.removed,['2028-01-04']);
+  const {text,record}=snapshotRepair(original,now,entries,clock);
+  checkFormat(text,2);
+  assert.equal(text,agendaSnapshot(now,[row('2028-01-03'),row('2028-01-12')],clock));
+  assert.deepEqual(record,{first:'2027-12-31',last:'2028-01-13',days:['2027-12-31','2028-01-03','2028-01-04','2028-01-12']});
+  assert.equal(compareSnapshot(record,now,entries).status,'current');
+  assert(compareSnapshot(original,'2027-12-28',[]).changedToday);
+  assert.equal(compareSnapshot(original,'2028-01-10',[]).status,'ends today');
+});
+
+test('expired snapshots never claim past days disappeared or link their old reminders to new work', () => {
+  const now='2028-01-11';
+  const entries=[row('2028-01-12')];
+  const diff=compareSnapshot(original,now,entries);
+  assert.equal(diff.status,'expired');
+  assert.deepEqual(diff.removed,[]);
+  assert.deepEqual(diff.added,[]);
+  assert.deepEqual(diff.outside,['2028-01-12']);
+  assert.deepEqual(snapshotRepair(original,now,entries,clock).record,calendarWindow(now,entries));
+  assert.throws(()=>snapshotRepair(original,now,[],clock));
+});

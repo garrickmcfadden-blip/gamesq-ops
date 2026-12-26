@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { latestInboundSinceAttempt } from '@/lib/communication-entry';
 import { useMissionControl } from '@/lib/store';
 import { dayGap, localDay } from '@/lib/calendar-day';
 import type { Contact, EventItem } from '@/lib/types';
-import { buildBrief, reminders, touchLabels, type BriefRow, type Reminder, type TouchKind } from '@/lib/daily-brief';
+import { buildBrief, clientCallList, nextWeekdayAfter, type CallView, reminders, touchLabels, type BriefRow, type Reminder, type TouchKind } from '@/lib/daily-brief';
 
 export function useLocalDay() {
   const [day, setDay] = useState(() => localDay(new Date())!);
@@ -84,7 +85,7 @@ function timing(reason: BriefRow['reasons'][number] | undefined, today: string) 
   }
   if (reminder === 'Review offer terms') return { label: 'Offer received', tone: 'today' };
   if (reminder === 'Follow up on client payment') return { label: 'Check received', tone: 'today' };
-  if (reminder === 'Return client call') return { label: 'First contact', tone: 'today' };
+  if (reminder === 'Return client call') return { label: reason.label === 'Confirm first contact' ? 'First contact' : 'Last attempt', tone: 'today' };
   if (reminder === 'Review carrier update' && day) return { label: reason.label.startsWith('Demand sent') ? 'Demand sent' : 'Last update', tone: 'quiet' };
   return { label: 'Verify', tone: 'quiet' };
 }
@@ -125,11 +126,12 @@ const reviewQuestions = {
   ],
 };
 
-function Actions({ row, lane, today, open, notify }: {
-  lane: Lane;
+function Actions({ row, initial, inbound, today, open, notify }: {
+  inbound?: {day:string; label:string};
+  initial?: Reminder;
   row: BriefRow;
   today: string;
-  open: (id: string) => void;
+  open: (id: string, section?: 'History') => void;
   notify: (message: string) => void;
 }) {
   const { taskSaves, createTask, recordTouch, touchState, contacts } = useMissionControl();
@@ -138,13 +140,17 @@ function Actions({ row, lane, today, open, notify }: {
   const [date, setDate] = useState(today);
   const [due, setDue] = useState('');
   const [reminder, setReminder] = useState<Reminder>(() =>
-    row.reasons.find(r => r.lane === lane)?.reminder ??
+    initial ??
     row.reasons.find(r => r.lane !== 'promises')?.reminder ?? 'Client check-in');
   const pending = taskSaves.busy || touchState === 'saving';
   const duplicate = !!kind && !!history[kind] && history[kind]! >= date;
   const existing = row.tasks.find(t => t.title.toLowerCase() === reminder.toLowerCase() && localDay(t.due) === due);
   const savingBlocked = pending || !taskSaves.ready || taskSaves.creation !== 'idle' || taskSaves.recovery.length >= 32;
   const call = clientPhone(contacts || [], matter.id);
+  const suggested = nextWeekdayAfter(today);
+  const retry = row.unansweredSince && row.tasks
+    .filter(t => t.title.trim().toLowerCase() === 'return client call')
+    .map(t => localDay(t.due)).filter((day): day is string => !!day && day >= today).sort()[0];
 
   async function saveLog() {
     if (!kind || pending || duplicate || !date || date > today) return;
@@ -209,6 +215,17 @@ function Actions({ row, lane, today, open, notify }: {
         <label>Due at 9 AM local<input type="date" disabled={pending} min={today} value={due} onChange={e => setDue(e.target.value)}/></label>
         <button type="button" disabled={!due || due < today || !!existing || savingBlocked} onClick={schedule}>Set reminder</button>
       </div>
+      {row.unansweredSince && <div className="brief-retry">
+        {inbound ? <>
+          <p>{inbound.label} logged · {fmt(inbound.day)}. Check who contacted the firm before calling again.</p>
+          <button type="button" className="brief-prefill" onClick={()=>open(matter.id,'History')}>Review contact history</button>
+        </> : <p>Last attempt on {fmt(row.unansweredSince)}. No conversation recorded since.</p>}
+        {retry ? <p>Return client call already scheduled for {fmt(retry)}.</p>
+          : <button type="button" className="brief-prefill" disabled={pending}
+            onClick={() => { setReminder('Return client call'); setDue(suggested); }}>
+            Try next weekday · {fmt(suggested)}
+          </button>}
+      </div>}
       {row.nextContact && row.nextContact >= today && (!due || due !== row.nextContact || reminder !== 'Client check-in') &&
         <button type="button" className="brief-prefill" disabled={pending}
           onClick={() => { setReminder('Client check-in'); setDue(row.nextContact!); }}>
@@ -222,19 +239,26 @@ function Actions({ row, lane, today, open, notify }: {
 
 export function DailyBrief({ today, open, flags, dueToday }: {
   today: string;
-  open: (id: string) => void;
+  open: (id: string, section?: 'History') => void;
   flags: number;
   dueToday: number;
 }) {
   const { matters, milestones, activity, tasks, thresholds, touchState, events, contacts } = useMissionControl();
   const [lane, setLane] = useState<Lane>('attention');
+  const [view, setView] = useState<CallView>('now');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(6);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
   const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays),
     [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays]);
-  const filtered = rows.filter(r => matches(r, lane, today) && (r.matter.client + ' ' + r.matter.title).toLowerCase().includes(query.trim().toLowerCase()));
+  const callLists = useMemo(() => ({
+    now: clientCallList(rows, 'now', today),
+    retry: clientCallList(rows, 'retry', today),
+    week: clientCallList(rows, 'week', today),
+  }), [rows, today]);
+  const inLane = lane === 'contact' ? callLists[view] : rows.filter(r => matches(r, lane, today));
+  const filtered = inLane.filter(r => (r.matter.client + ' ' + r.matter.title).toLowerCase().includes(query.trim().toLowerCase()));
   const shown = filtered.slice(0, limit);
   const current = rows.find(r => r.matter.id === selected);
   // Keep the active record in place while its newly saved activity changes filters.
@@ -251,13 +275,21 @@ export function DailyBrief({ today, open, flags, dueToday }: {
       </a>
     </div>
     <div className="brief-tabs" role="group" aria-label="Filter by follow-up">
-      {lanes.map(([id,title]) => <button key={id} type="button" aria-pressed={lane===id} onClick={() => { reset();setLane(id);setQuery(''); }}>
-        {title} <strong>{rows.filter(r=>matches(r, id, today)).length}</strong>
+      {lanes.map(([id,title]) => <button key={id} type="button" aria-pressed={lane===id} onClick={() => { reset();setLane(id);setView('now');setQuery(''); }}>
+        {title} <strong>{id === 'contact' ? new Set([...callLists.now, ...callLists.week]).size :
+          rows.filter(r=>matches(r, id, today)).length}</strong>
       </button>)}
     </div>
+    {lane === 'contact' && <div className="brief-call-views" role="group" aria-label="Client call lists">
+      {([['now','Follow up'],['retry','Not reached'],['week','Next 7 days']] as const).map(([id,label]) =>
+        <button key={id} type="button" aria-pressed={view===id}
+          onClick={() => {reset();setView(id);setQuery('');}}>{label} <b>{callLists[id].length}</b></button>)}
+    </div>}
     <div className="brief-tools">
       <p>{lane==='all' ? 'All open matters, including those with no current flag.' :
         lane==='promises' ? 'Matters with dated tasks assigned to you, including future dates.' :
+        lane==='contact' && view==='retry' ? 'Attempts without a conversation on or after that date, oldest first. Check history before retrying.' :
+        lane==='contact' && view==='week' ? 'Upcoming two-week check-ins, starting tomorrow. Open a row to schedule a reminder.' :
         lane==='contact' ? 'Confirm first contact or verify the last conversation. Check in every 14 days.' :
         lane==='review' ? 'Verify offers, calendar dates, records, bills and carrier follow-up.' :
         'Review commitments and offers first. Confirm any unknown call dates.'}</p>
@@ -272,8 +304,13 @@ export function DailyBrief({ today, open, flags, dueToday }: {
     {shown.map(row => {
       const {matter, reasons} = row;
       const expanded = selected===matter.id;
+      const inbound = latestInboundSinceAttempt(activity, matter.id, row.unansweredSince, today);
       const relevant = reasons.filter(r => lane==='attention'||lane==='all'||r.lane===lane);
-      const primary = relevant[0] || reasons[0];
+      const primary: BriefRow['reasons'][number] | undefined =
+        lane === 'contact' && view === 'week' && row.nextContact
+          ? {lane:'contact', label:'Two-week check-in', day:row.nextContact, reminder:'Client check-in',rank:7}
+          : (lane === 'contact' && view === 'retry' && relevant.find(r => r.reminder === 'Return client call')) || relevant[0] || reasons[0];
+      const extra = reasons.length - (primary && reasons.includes(primary) ? 1 : 0);
       const pinned = !filtered.includes(row);
       const indicator = pinned ? {label:'Updated', tone:'quiet'} : timing(primary, today);
       const knownContact = row.nextContact || row.history.reached;
@@ -304,7 +341,10 @@ export function DailyBrief({ today, open, flags, dueToday }: {
                 && ' · ' + (shortTitle(item.label, matter.client) || item.label)}
             </small>)}
             {showDiscovery && <small className="brief-discovery">Recorded discovery response date · <time dateTime={discovery}>{fmt(discovery)}</time></small>}
-            {reasons.length > 1 && !pinned && <small>+{reasons.length-1} more {reasons.length === 2 ? 'item' : 'items'}</small>}
+            {inbound && <small className="brief-unanswered"><strong>{inbound.label} · {fmt(inbound.day)}</strong> · Check history first</small>}
+            {!inbound && row.unansweredSince && !pinned && primary?.reminder !== 'Return client call' &&
+              <small className="brief-unanswered">Last attempt · {fmt(row.unansweredSince)}</small>}
+            {extra > 0 && !pinned && <small>+{extra} more {extra === 1 ? 'item' : 'items'}</small>}
           </span>
           <span className="brief-contact" data-due={!!overdueContact}>
             {knownContact ? <><b>{row.nextContact ? overdueContact ? 'Check-in due' : 'Next check-in' : 'Last conversation'}</b>
@@ -314,13 +354,13 @@ export function DailyBrief({ today, open, flags, dueToday }: {
           </span>
           <span className="brief-action">{expanded?'Close':'Review'}<span aria-hidden="true">{expanded?'−':'+'}</span></span>
         </button>
-        {call && <a className="brief-call" href={'tel:' + call.number}
+        {call && !inbound && <a className="brief-call" href={'tel:' + call.number}
           aria-label={'Call ' + matter.client + ' at ' + call.phone} title={'Call ' + call.phone}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
             <path d="M5 3h3l2 5-2 2a15 15 0 0 0 6 6l2-2 5 2v3c0 1.3-1 2.2-2.3 2C10.6 20 4 13.4 3 5.3 2.8 4 3.7 3 5 3Z"/>
           </svg>
         </a>}
-        {expanded && <Actions row={row} lane={lane} today={today} open={open} notify={setNotice}/>}
+        {expanded && <Actions row={row} inbound={inbound} initial={primary?.lane === 'promises' ? undefined : primary?.reminder} today={today} open={open} notify={setNotice}/>}
       </article>;
     })}
     {!shown.length && <p className="brief-empty">{query ? 'No matching matters in this view.' : 'No open matters match this filter. Check the task list and calendar separately.'}</p>}

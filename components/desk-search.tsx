@@ -25,7 +25,7 @@ export function Icon({name}:{name:keyof typeof paths}) {
 const normalize = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 
 export function DeskSearch({open,go,add}:{
-  open:(id:string)=>void;
+  open:(id:string,taskId?:string)=>void;
   go:(view:View)=>void;
   add:()=>void;
 }) {
@@ -57,16 +57,23 @@ export function DeskSearch({open,go,add}:{
     const extra=new Map<string,string[]>();
     const append=(id:string,s:string)=>{const items=extra.get(id)||[];items.push(s);extra.set(id,items);};
     for(const c of contacts)if(c.matterId)append(c.matterId,[c.name,c.phone,c.email].join(' '));
-    for(const t of tasks)if(t.status!=='done')append(t.matterId,t.title);
+
     return matters.filter(m=>!m.archived).map(m=>({
       m, client:normalize(m.client), tokens:[m.client,m.title,m.claimNumber,m.adjusterName,m.adjusterPhone,...(extra.get(m.id)||[])].map(s=>normalize(s||''))
     }));
-  },[matters,contacts,tasks,visible]);
+  },[matters,contacts,visible]);
   const q=normalize(query);
   const matches=data.filter(d=>d.tokens.some(s=>s.includes(q))).sort((a,b)=>Number(b.client.startsWith(q))-Number(a.client.startsWith(q)) || a.m.client.localeCompare(b.m.client));
+  const clients = new Map(data.map(({m}) => [m.id, m.client]));
+  const matchingTasks = q ? tasks.filter(t => t.status !== 'done' && clients.has(t.matterId) &&
+    normalize(t.title).includes(q)).map(t=>({
+      label:t.title, desc:['Open task', clients.get(t.matterId), t.owner].filter(Boolean).join(' · '),
+      run:()=>open(t.matterId, t.id),
+    })) : [];
   const actions=[{label:'New task',run:add},...Object.entries(views).map(([v,label])=>({label,run:()=>go(v as View)}))].filter(a=>normalize(a.label).includes(q));
   const choices=[
     ...matches.map(({m})=>({label:m.client,desc:[m.title,m.claimNumber,m.stage,m.status].filter(Boolean).join(' · '),run:()=>open(m.id)})),
+    ...matchingTasks,
     ...actions.map(a=>({...a,desc:'Workspace action'}))
   ];
   if(!q)choices.unshift(...choices.splice(matches.length));
@@ -80,7 +87,7 @@ export function DeskSearch({open,go,add}:{
   },[index,visible,query]);
   return <>
     <button type="button" className="workspace-search-trigger" onClick={launch} aria-label="Search workspace" aria-keyshortcuts="Meta+K Control+K"><Icon name="search"/><span>Search</span><kbd>⌘ K</kbd></button>
-    <dialog ref={dialog} aria-label="Search workspace" className="desk-dialog desk-search" onClose={()=>{setVisible(false);setQuery('');}}>
+    <dialog ref={dialog} aria-label="Search workspace" className="desk-dialog desk-search" onClose={event=>{if (!event.currentTarget.open) {setVisible(false);setQuery('');}}}>
       <div className="desk-input"><Icon name="search"/>
         <input ref={input} type="text" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={visible} aria-label="Find a case or action" aria-controls="desk-results" aria-autocomplete="list" aria-activedescendant={choices[index]?'result-'+index:undefined} placeholder="Client, phone, claim or task" value={query}
           onChange={e=>{setIndex(0);setQuery(e.target.value);}}

@@ -234,3 +234,24 @@
   .daily-brief .brief-call { align-self: start; margin-top: 9px; }
   .daily-brief .brief-row:has(.brief-call) .brief-action { align-self: start; min-height: 36px; }
 }
+
+.daily-brief .brief-call-views {
+  display:flex; flex-wrap:wrap; gap:5px; padding:12px var(--sheet-pad) 0;
+}
+.daily-brief .brief-call-views button {
+  display:flex; gap:8px; align-items:center; justify-content:center;
+  padding:8px 13px; color:#344665; background:#f2f5f9;
+  font-size:13px; font-weight:550; border-radius:7px;
+}
+.daily-brief .brief-call-views button[aria-pressed=true] {background:var(--gam-blue);color:white}
+.daily-brief .brief-call-views b {font-variant-numeric:tabular-nums}
+.daily-brief .brief-retry {
+  border-left:3px solid #d15c22; padding:9px 12px; margin-bottom:8px;
+  color:#773014; background:#fff6ed; line-height:1.5;
+}
+.daily-brief .brief-retry .brief-prefill {padding-bottom:0}
+.daily-brief .brief-reason .brief-unanswered {color:#8e3917;font-weight:600}
+@media (max-width: 640px) {
+  .daily-brief .brief-call-views {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-inline:8px}
+  .daily-brief .brief-call-views button {flex-wrap:wrap;gap:2px 5px;padding:6px 3px;min-height:44px;font-size:12px}
+}

@@ -5,6 +5,7 @@ import { DeskSearch, Icon, views, type View } from '@/components/desk-search';
 import { NetComparison } from '@/components/net-comparison';
 import { AgendaAlerts } from '@/components/agenda-alerts';
 import { Agenda } from '@/components/agenda';
+import { recordedEmailDates } from '@/lib/communication-entry';
 import { CommunicationEntry } from '@/components/communication-entry';
 import { MatterHistory } from '@/components/matter-history';
 import { Readiness } from '@/components/readiness';
@@ -359,7 +360,7 @@ export function MissionControl() {
     capture.current?.showModal();
   }
 
-  function selectMatter(matterId?:string) {
+  function selectMatter(matterId?:string, destination:Section = 'Overview', taskId?:string) {
     if(!matterId)return;
     const change=()=>{
       if(matterId!==selectedMatter?.id) {
@@ -369,9 +370,9 @@ export function MissionControl() {
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
       }
-      requestMatterFocus();setSection('Overview');setShowNewMatter(false);
+      requestMatterFocus(taskId);setSection(destination);setShowNewMatter(false);
       setSelectedMatterId(matterId);setActiveView('mission');
-      requestAnimationFrame(()=>window.scrollTo(0,0));
+      if (!taskId) requestAnimationFrame(()=>window.scrollTo(0,0));
     };
     const draft=noteBody||newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
       editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean);
@@ -469,7 +470,7 @@ export function MissionControl() {
           <span><strong>GAMESQ</strong><small>Mission Control</small></span>
         </div>
 
-        <DeskSearch open={selectMatter} go={go} add={()=>openCapture()}/>
+        <DeskSearch open={(id,taskId)=>selectMatter(id,taskId?'Tasks':'Overview',taskId)} go={go} add={()=>openCapture()}/>
         <nav className="workspace-navigation" aria-label="Workspace views">
           {(Object.keys(views) as View[]).map(key=><button key={key} onClick={()=>go(key)} aria-pressed={activeView===key}>
             <Icon name={key}/><span>{views[key]}</span>
@@ -761,7 +762,7 @@ export function MissionControl() {
 
                 </>}
                 {section==='Tasks' && <>
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} id={'workspace-task-'+task.id} tabIndex={-1} aria-label={task.title} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
                     <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="workspace-task-form mt-3">
 <label className="workspace-form-field workspace-field-wide"><span>Task title</span><input disabled={taskCreationBlocked} value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Task title" /></label>
 <label className="workspace-form-field workspace-field-wide"><span>Owner</span><input disabled={taskCreationBlocked} value={newTaskOwner} onChange={(e) => setNewTaskOwner(e.target.value)} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Owner" /></label>
@@ -775,7 +776,7 @@ export function MissionControl() {
 
                 </>}
                 {section==='History' && <div className="workspace-activity">
-                  {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry key={selectedMatter.id} matter={selectedMatter} today={today} onSave={createActivity}/>}
+                  {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry key={selectedMatter.id} emailDates={recordedEmailDates(activity, selectedMatter.id)} matter={selectedMatter} today={today} onSave={createActivity}/>}
                   {touchState==='unconfirmed' && <p className="brief-alert" role="alert">Activity save unconfirmed. Reload and check the history before trying again.</p>}
                   <MatterHistory matter={selectedMatter} onFollowUp={openCapture}/>
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">

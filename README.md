@@ -21,3 +21,5 @@ npm run start -- --hostname 127.0.0.1 --port 49490
 ```
 
 In a second shell, make the Playwright package available to Node, either through NODE_PATH or an isolated development install. Use its Chromium browser or set PLAYWRIGHT_CHROMIUM_EXECUTABLE to a local Chromium executable. Run `npm run test:browser`. This covers mock sign-in, staff views, follow-ups, case routing, date handling, private downloads and write recovery. Rebuild with the right configuration before switching environments. Production checks can use the public sign-in page without signing in.
+
+See [the comparison and release notes](BENCHMARKS.md) for the scenarios and known gaps.

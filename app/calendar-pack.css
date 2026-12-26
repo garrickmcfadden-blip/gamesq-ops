@@ -34,7 +34,7 @@
 }
 .calendar-pack-option > div { flex: 1 1 320px; min-width: 0; }
 .calendar-pack-option h3 { font-size: 14px; font-weight: 620; margin-bottom: 3px; }
-.calendar-pack-option button {
+.calendar-pack-option button, .calendar-exceptions button {
   min-height: 44px;
   flex: 0 1 214px;
   font-weight: 600;
@@ -44,11 +44,29 @@
   background: #fff;
   padding: 9px 12px;
 }
-.calendar-pack-option button:hover:not(:disabled) { border-color: #8e310a; color: #8e310a; }
-.calendar-pack-option button:disabled { color: #586681; cursor: default; background: transparent; opacity: 1; }
-.calendar-pack :is(summary, button):focus-visible { outline: 3px solid #163974; outline-offset: 2px; }
-.calendar-pack [role=status]:not(:empty) { padding: 0 0 14px; color: #17355e; font-weight: 540; }
+.calendar-pack-option p + p { margin-top: 5px; }
+.calendar-exceptions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  border-left: 3px solid var(--ws-accent, #ff6939);
+  background: #fff6f0;
+  color: var(--ws-ink, #101b3c);
+  padding: 10px 14px;
+  margin: 8px 0;
+  line-height: 1.45;
+}
+.calendar-exceptions > div { flex: 1 1 340px; min-width: 0; }
+.calendar-exceptions h3 { font-size: 14px; font-weight: 650; }
+.calendar-exceptions h3 span { font-size: 13px; color: #81340e; white-space: nowrap; font-weight: 550; margin-left: 8px; }
+.calendar-exceptions p { font-size: 13px; color: #37465e; margin-top: 3px; }
+.calendar-exceptions b { color: #81340e; font-weight: 620; margin-right: 5px; }
+:is(.calendar-pack-option, .calendar-exceptions) button:hover:not(:disabled) { border-color: #8e310a; color: #8e310a; }
+:is(.calendar-pack-option, .calendar-exceptions) button:disabled { color: #586681; cursor: default; background: transparent; opacity: 1; }
+:is(.calendar-pack, .calendar-exceptions) :is(summary, button):focus-visible { outline: 3px solid #163974; outline-offset: 2px; }
+.calendar-pack-notice:not(:empty) { padding: 0 0 12px; color: #17355e; font-weight: 540; font-size: 13px; }
 @media (max-width: 600px) {
-  .calendar-pack-option button { flex-basis: 100%; }
-  .calendar-pack summary span, .calendar-pack h3 span { display: block; margin-left: 0; }
+  .calendar-pack-option button, .calendar-exceptions button { flex-basis: 100%; }
+  .calendar-pack summary span, .calendar-pack h3 span, .calendar-exceptions h3 span { display: block; margin-left: 0; white-space: normal; }
 }

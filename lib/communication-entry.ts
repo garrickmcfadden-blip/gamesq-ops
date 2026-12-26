@@ -21,6 +21,32 @@ export function parseCommunication(item: Pick<ActivityItem, 'type' | 'summary'>)
   return { day: match[3], label: match[1] + ' ' + match[2] };
 }
 
+// A same-day entry is worth reviewing even when the order of events and caller are unknown.
+export function latestInboundSinceAttempt(
+  activity: readonly ActivityItem[], matterId: string, attempt: string | undefined, today: string,
+): { day: string; label: string } | undefined {
+  if (!matterId || !attempt || !today || localDay(attempt) !== attempt || localDay(today) !== today || attempt > today) return;
+  let latest: { day: string; label: string } | undefined;
+  for (const item of activity) {
+    if (item.matterId !== matterId || !item.id || item.id.startsWith('activity-')) continue;
+    const entry = parseCommunication(item);
+    if (!entry?.label.startsWith('Inbound ') || entry.day < attempt || entry.day > today) continue;
+    if (!latest || entry.day > latest.day) latest = entry;
+  }
+  return latest;
+}
+
+export type RecordedEmailDates = { matterId: string; days: ReadonlySet<string> };
+export function recordedEmailDates(activity: readonly ActivityItem[], matterId: string): RecordedEmailDates {
+  const days = new Set<string>();
+  for (const item of activity) {
+    if (item.matterId !== matterId || item.type !== 'email') continue;
+    const communication = parseCommunication(item);
+    if (communication) days.add(communication.day);
+  }
+  return { matterId, days };
+}
+
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 const weekdays = 'sun mon tue wed thu fri sat'.split(' ');
 export function parseMailDate(value: string) {
@@ -66,4 +92,36 @@ export async function readMailDate(file: Pick<File, 'name' | 'slice'>) {
     if (field && field.length > 200) return;
     start = lf + 1;
   }
+}
+
+export type MailDateReview = {
+  dates: { day: string; count: number }[];
+  unreadable: number;
+  future: number;
+};
+
+// Process files sequentially. Keep only local days and counts for this review.
+export async function reviewMailDates(files: readonly Pick<File, 'name' | 'slice'>[], today: string, signal?: AbortSignal): Promise<MailDateReview | undefined> {
+  if (!today || localDay(today) !== today) return;
+  const counts = new Map<string, number>();
+  let unreadable = 0;
+  let future = 0;
+  for (const file of files) {
+    if (signal?.aborted) return;
+    const day = (await readMailDate(file).catch(() => undefined))?.local;
+    if (!day) unreadable++;
+    else if (day > today) future++;
+    else counts.set(day, (counts.get(day) || 0) + 1);
+  }
+  if (signal?.aborted) return;
+  const dates = Array.from(counts, ([day, count]) => ({ day, count }));
+  dates.sort((a, b) => b.day.localeCompare(a.day));
+  return { dates, unreadable, future };
+}
+
+// Recompute matches from current activity after a save or refresh without rereading files.
+export function compareMailDates(review: MailDateReview, recorded: RecordedEmailDates) {
+  const gaps = review.dates.filter(({ day }) => !recorded.days.has(day));
+  const matches = review.dates.filter(({ day }) => recorded.days.has(day));
+  return { gaps, matches };
 }

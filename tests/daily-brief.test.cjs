@@ -59,3 +59,23 @@ test('a dated commitment today takes precedence over an old unresolved offer',()
  assert.equal(r.reasons[0].label,'Call today');
  assert.match(labels(r),/First offer recorded/);
 });
+
+test('an unanswered attempt resurfaces even before the normal check-in date',()=>{
+ const {clientCallList}=require('../lib/daily-brief');
+ const past=log('reached','2026-12-20');
+ const attempt=log('attempted','2026-12-24');
+ const calls=[row({},[past,attempt]),row({},[past]),row({},[attempt,log('reached','2026-12-24')]),row({clientCheckSentAt:day},[past,attempt])];
+ assert.deepEqual(clientCallList(calls,'retry',day),[calls[0]]);
+ assert.equal(calls[0].nextContact,'2027-01-03');
+ assert.match(labels(calls[0]),/Attempt logged/);
+ assert.deepEqual(clientCallList(calls,'now',day),[calls[0]]);
+});
+test('plan seven days ahead without moving the two-week cadence or hiding an attempt',()=>{
+ const {clientCallList,nextWeekdayAfter}=require('../lib/daily-brief');
+ const days=['12','19','20','13','14'];
+ const rows=days.map(t=>row({},[log('reached','2026-12-'+t)]));
+ assert.deepEqual(clientCallList(rows,'week',day).map(r=>r.nextContact),['2026-12-27','2026-12-28','2027-01-02']);
+ assert.equal(nextWeekdayAfter('2026-12-25'),'2026-12-28');
+ assert.equal(nextWeekdayAfter(day),'2026-12-28');
+ assert.equal(nextWeekdayAfter('2026-12-31'),'2027-01-01');
+});

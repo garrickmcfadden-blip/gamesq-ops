@@ -127,3 +127,6 @@
 .event-row button:last-child {color:#a93220}
 #event-editor {min-width:0}
 #event-editor [role=alert] {color:#903412}
+.workspace-shell [id^="workspace-task-"]:focus {
+  outline:3px solid #ae3a0a;outline-offset:3px;background:#fff6ee;
+}

@@ -1,12 +1,104 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Matter } from '@/lib/types';
-import { communicationEntry, readMailDate, type Communication, type Channel, type Direction } from '@/lib/communication-entry';
+import {
+  communicationEntry, compareMailDates, readMailDate, reviewMailDates,
+  type Communication, type Channel, type Direction, type MailDateReview, type RecordedEmailDates,
+} from '@/lib/communication-entry';
 
-type Props = { matter: Matter; today: string; onSave: (entry: Communication) => Promise<boolean> };
+type Props = {
+  matter: Matter;
+  today: string;
+  onSave: (entry: Communication) => Promise<boolean>;
+  emailDates?: RecordedEmailDates;
+};
 
-export function CommunicationEntry({ matter, today, onSave }: Props) {
+function matterCaption({ client, title }: Pick<Matter, 'client' | 'title'>) {
+  const name = client.trim();
+  const text = title?.trim();
+  if (!text || text === name) return name;
+  const suffix = text.slice(name.length);
+  return text.startsWith(name) && /^\s*[·|:–—-]/.test(suffix) ? text : name + ' · ' + text;
+}
+
+function EmailDateReview({ matter, today, emailDates, choose }: {
+  matter: Matter; today: string; emailDates: RecordedEmailDates; choose: (day: string) => void;
+}) {
+  const panel = useId();
+  const picker = useRef<HTMLInputElement>(null);
+  const job = useRef<AbortController>();
+  const [open, setOpen] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [review, setReview] = useState<MailDateReview>();
+  const comparison = review && compareMailDates(review, emailDates);
+  useEffect(() => () => job.current?.abort(), []);
+
+  function close() {
+    job.current?.abort();
+    setReview(undefined);
+    setReading(false);
+    setOpen(false);
+  }
+
+  async function scan(files: File[]) {
+    if (!files.length) return;
+    job.current?.abort();
+    const controller = new AbortController();
+    job.current = controller;
+    setReview(undefined);
+    setReading(true);
+    const result = await reviewMailDates(files, today, controller.signal);
+    if (controller.signal.aborted) return;
+    setReview(result);
+    setReading(false);
+  }
+
+  return <>
+    <button type="button" aria-expanded={open} aria-controls={panel}
+      onClick={() => open ? close() : setOpen(true)}>{open ? 'Clear and close review' : 'Review email dates'}</button>
+    <section id={panel} hidden={!open} className="comm-review" aria-label="Local email date review"
+      onDragOver={event => event.preventDefault()} onDrop={event => event.preventDefault()}>
+      {open && <>
+        <strong>{matterCaption(matter)}</strong>
+        <p>Verify each email belongs to this matter. Only the Date header is used on this device. No files are uploaded.</p>
+        <p>Matches are by local date only, using inbound and outbound emails logged with an actual date. A match can refer to a different message.</p>
+        <input type="file" hidden multiple accept=".eml" aria-label="Choose email files to compare" ref={picker}
+          onChange={event => {
+            const files = Array.from(event.target.files || []);
+            event.target.value = '';
+            void scan(files);
+          }}/>
+        <button type="button" disabled={reading} onClick={() => picker.current?.click()}>
+          {reading ? 'Reading dates…' : 'Choose .eml files'}
+        </button>
+        <div role="status">
+          {review && comparison && <>
+            {review.dates.length
+              ? <strong>{comparison.gaps.length} possible {comparison.gaps.length === 1 ? 'gap' : 'gaps'} · {comparison.matches.length} matching {comparison.matches.length === 1 ? 'date' : 'dates'}</strong>
+              : <strong>No usable local dates.</strong>}
+            {!!review.unreadable && <p>Skipped {review.unreadable} with an unreadable file or unclear date.</p>}
+            {!!review.future && <p>Skipped {review.future} with a future local date.</p>}
+          </>}
+        </div>
+        {comparison && !!comparison.gaps.length && <ul className="comm-days" aria-label="Possible gaps">
+          {comparison.gaps.map(({ day, count }) => <li key={day}>
+            <span><time dateTime={day}>{day}</time> · {count} {count === 1 ? 'file' : 'files'}</span>
+            <button type="button" aria-label={'Review entry for ' + day} onClick={() => choose(day)}>Review entry</button>
+          </li>)}
+        </ul>}
+        {comparison && !!comparison.matches.length && <details>
+          <summary>Dates already in history ({comparison.matches.length})</summary>
+          <ul className="comm-days">{comparison.matches.map(({ day, count }) => <li key={day}>
+            <span><time dateTime={day}>{day}</time> · {count} {count === 1 ? 'file' : 'files'}</span>
+          </li>)}</ul>
+        </details>}
+      </>}
+    </section>
+  </>;
+}
+
+export function CommunicationEntry({ matter, today, onSave, emailDates }: Props) {
   const modal = useRef<HTMLDialogElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const locked = useRef(false);
@@ -21,9 +113,11 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
   const [saved, setSaved] = useState('');
   const [pending, setPending] = useState<'reading' | 'saving' | ''>('');
   const [discard, setDiscard] = useState(false);
+  const [reviewDay, setReviewDay] = useState('');
   const changed = target && (matter.id !== target.id || matter.client !== target.client || matter.title !== target.title);
-  const entry = target && !changed && communicationEntry(target.id, channel, direction, day, note, today);
-  const dirty = !!target && (!!direction || channel !== 'email' || day !== today || !!note || !!pending || !!header);
+  const reviewChanged = reviewDay && (emailDates?.matterId !== matter.id || emailDates.days.has(reviewDay));
+  const entry = target && !changed && !reviewChanged && communicationEntry(target.id, channel, direction, day, note, today);
+  const dirty = !!target && (!!direction || channel !== 'email' || day !== (reviewDay || today) || !!note || !!pending || !!header);
 
   useEffect(() => {
     if (!dirty) return;
@@ -31,6 +125,15 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+
+  function startEntry(prefill = '') {
+    if (locked.current || modal.current?.open || (prefill && (!emailDates || emailDates.days.has(prefill)))) return;
+    setTarget({ id: matter.id, client: matter.client, title: matter.title });
+    setDay(prefill || today);
+    setReviewDay(prefill);
+    setSaved('');
+    modal.current?.showModal();
+  }
 
   function clear() {
     setTarget(undefined);
@@ -42,6 +145,7 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
     setConfirmed(false);
     setError('');
     setDiscard(false);
+    setReviewDay('');
     modal.current?.close();
   }
 
@@ -91,22 +195,22 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
   }
 
   return <div className="comm-entry">
-    <button type="button" className="comm-launch" aria-haspopup="dialog" onClick={() => {
-      setTarget({ id: matter.id, client: matter.client, title: matter.title });
-      setDay(today);
-      setSaved('');
-      modal.current?.showModal();
-    }}><span aria-hidden="true">+</span> Log communication</button>
+    <button type="button" className="comm-launch" aria-haspopup="dialog" onClick={() => startEntry()}>
+      <span aria-hidden="true">+</span> Log communication
+    </button>
+    {emailDates?.matterId === matter.id && <EmailDateReview key={matter.id} matter={matter}
+      today={today} emailDates={emailDates} choose={startEntry}/>}
     <span role="status">{saved === matter.id && 'Saved to shared history.'}</span>
     <dialog className="comm-dialog" ref={modal} aria-labelledby="communication-title"
       onCancel={event => { event.preventDefault(); cancel(); }}
       onDragOver={event => event.preventDefault()} onDrop={event => event.preventDefault()}>
       <h3 id="communication-title">Log communication</h3>
-      <p className="comm-client">{target?.client}{target?.title && target.title !== target.client && ' · ' + target.title}</p>
+      <p className="comm-client">{target && matterCaption(target)}</p>
       {changed && <p role="alert">The selected matter changed. Copy your draft before closing and reopen the intended file.</p>}
+      {reviewChanged && pending !== 'saving' && <p role="alert">History changed. Check this date in shared history before adding another entry.</p>}
       <fieldset disabled={!!pending || !!changed || discard}>
         <div className="comm-fields">
-          <label>Channel<select value={channel} onChange={e => {
+          <label>Channel<select value={channel} disabled={!!reviewDay} onChange={e => {
             setChannel(e.target.value as Channel); setConfirmed(false); setHeader(undefined); setError('');
           }}>
             <option value="email">Email</option><option value="call">Call</option><option value="text">Text</option>
@@ -114,10 +218,10 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
           <label>Direction<select value={direction} onChange={e => { setDirection(e.target.value as Direction | ''); setConfirmed(false); }}>
             <option value="">Choose</option><option>Inbound</option><option>Outbound</option>
           </select></label>
-          <label>Actual date<input type="date" max={today} value={day}
+          <label>Actual date<input type="date" max={today} value={day} readOnly={!!reviewDay}
             onChange={e => { setDay(e.target.value); setConfirmed(false); setHeader(undefined); }}/></label>
         </div>
-        {channel === 'email' && <div className="comm-import">
+        {channel === 'email' && !reviewDay && <div className="comm-import">
           <input type="file" ref={picker} hidden accept=".eml" aria-label="Choose email file" onChange={event => {
             const file = event.target.files?.[0]; event.target.value = ''; void read(file);
           }}/>
@@ -139,7 +243,9 @@ export function CommunicationEntry({ matter, today, onSave }: Props) {
         </div>
         <p>This entry sends no message and leaves the client check-in date unchanged.</p>
         <label className="comm-confirm"><input type="checkbox" checked={confirmed} disabled={!entry || !!header}
-          onChange={e => setConfirmed(e.target.checked)}/>I checked the matter, date and shared entry.</label>
+          onChange={e => setConfirmed(e.target.checked)}/>{reviewDay
+            ? 'I verified this email belongs to this matter and checked its date, direction and shared entry.'
+            : 'I checked the matter, date and shared entry.'}</label>
       </fieldset>
       {error && <p role="alert">{error}</p>}
       <div className="comm-actions">

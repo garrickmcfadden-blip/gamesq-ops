@@ -7,7 +7,7 @@ export type AgendaEntry = {
   owner?:string; time?:string; taskId?:string;
 };
 
-export function listAgenda(matters:Matter[], milestones:MatterMilestone[], tasks:Task[], events:EventItem[], today:string){
+export function listAgenda(matters:Pick<Matter, 'id'|'client'|'archived'|'statute'>[], milestones:MatterMilestone[], tasks:Task[], events:EventItem[], today:string){
   const index=new Map(matters.map(m=>[m.id,m]));
   const milestonesById=new Map(milestones.map(m=>[m.matterId,m]));
   const result:AgendaEntry[]=[];

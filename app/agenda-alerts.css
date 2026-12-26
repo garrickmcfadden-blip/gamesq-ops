@@ -30,3 +30,24 @@
 .alert-disclosure summary {padding:12px 16px;font-weight:590;font-size:14px;cursor:pointer}
 .alert-disclosure summary span {padding-left:10px;font-weight:480;font-size:13px;color:#52667e}
 .agenda-alerts {margin:0 16px 15px;padding:2px 12px}
+
+.agenda-check {margin:6px 0 12px;padding:12px 15px;background:#f3f7fd;border-radius:10px;font-size:13px;color:#344766;line-height:1.48}
+.agenda-check[data-warning=true] {background:#fff5e7;color:#803207;box-shadow:inset 3px 0 #d6681c}
+.agenda-check-line {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.agenda-check-line strong {font-weight:670;font-size:14px}
+.agenda-check button {padding:8px 12px;background:white;border:1px solid #c1cddd;color:#132749;border-radius:7px;font-weight:610;min-height:40px}
+.agenda-check button:disabled {opacity:.65}
+.agenda-check label {display:inline-flex;gap:9px;align-items:center;cursor:pointer;margin-top:5px;min-height:28px}
+.agenda-check input {accent-color:#182849;flex-shrink:0;width:17px;height:17px}
+.agenda-differences>div {padding:9px 0 6px;margin-top:6px;border-top:1px solid #ddc7b6;overflow-wrap:anywhere}
+@media(max-width:600px) {
+ .agenda-check button {min-height:44px;width:100%}
+ .agenda-check label {min-height:44px}
+}
+.agenda-quick-check {display:flex;gap:4px 12px;flex-wrap:wrap;align-items:center;color:#495d78;font-size:13px;margin:0 0 8px}
+.agenda-quick-check button {font-weight:620;border:1px solid #c1cddd;color:#162e52;background:#f4f8ff;border-radius:7px;min-height:40px;padding:7px 12px}
+@media(max-width:550px) {
+ .agenda-quick-check {font-size:12px;gap:10px}
+ .agenda-quick-check button {min-height:44px}
+ .agenda-quick-check span {flex:1}
+}

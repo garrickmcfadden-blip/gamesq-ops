@@ -23,6 +23,7 @@ export type BriefRow = {
   history: History;
   tasks: Task[];
   nextContact?: string;
+  unansweredSince?: string;
   carrier?: string;
   prompt: string;
 };
@@ -33,6 +34,28 @@ export function isOpenMatter(m: Matter) {
 
 function addDays(day: string, count: number) {
   return new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
+}
+
+// A convenience for choosing a reminder date. This is not a deadline calculation.
+export function nextWeekdayAfter(day: string) {
+  let next = addDays(day, 1);
+  while ([0, 6].includes(new Date(next).getUTCDay())) next = addDays(next, 1);
+  return next;
+}
+
+export type CallView = 'now' | 'retry' | 'week';
+
+export function clientCallList(rows: BriefRow[], view: CallView, today: string) {
+  const contact = (row: BriefRow) => row.reasons.find(reason => reason.lane === 'contact');
+  if (view === 'retry') return rows.filter(r => r.unansweredSince)
+    .sort((a,b) => a.unansweredSince!.localeCompare(b.unansweredSince!));
+  if (view === 'week') return rows.filter(r => r.nextContact && r.nextContact > today && dayGap(today, r.nextContact) <= 7)
+    .sort((a,b) => a.nextContact!.localeCompare(b.nextContact!));
+  return rows.filter(contact).sort((a,b) => {
+    const left = contact(a)!;
+    const right = contact(b)!;
+    return left.rank - right.rank || (left.day || 'z').localeCompare(right.day || 'z');
+  });
 }
 
 // These fields are entered as calendar dates in the existing milestone editor.
@@ -96,6 +119,12 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
         if (nextContact <= today) flag('contact', 3, 'Two-week check-in due', 'Client check-in', nextContact);
       }
     }
+    // Dates have day-level precision. A same-day conversation satisfies the attempt.
+    const unansweredSince = !m.clientCheckSentAt && history.attempted &&
+      (!history.reached || history.attempted > history.reached) ? history.attempted : undefined;
+    if (unansweredSince && !reasons.some(r => r.lane === 'contact' && r.reminder === 'Return client call')) {
+      flag('contact', 3, 'Attempt logged · confirm a conversation', 'Return client call', unansweredSince);
+    }
     const carrier = [history.sent, m.adjusterNotice2WeekAt, m.adjusterNotice30DayAt, m.adjusterNotice60DayAt, m.adjusterNotice90DayAt]
       .map(milestoneDay).filter((v): v is string => !!v && v <= today).sort().pop();
     if (unsettled && matter.stage === 'Treatment' && !m.demandSentAt) {
@@ -131,7 +160,7 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
       : matter.stage === 'Litigation' ? 'What is the strongest competing account? Which witness or record could change the next decision?'
       : 'What is still outstanding before the client can receive their money?';
     reasons.sort((a, b) => a.rank - b.rank || (a.day || 'z').localeCompare(b.day || 'z'));
-    return { matter, history, reasons, nextContact, carrier, tasks: list, prompt };
+    return { matter, history, reasons, nextContact, unansweredSince, carrier, tasks: list, prompt };
   });
   return rows.sort((a, b) => (a.reasons[0]?.rank ?? 10) - (b.reasons[0]?.rank ?? 10)
     || (a.reasons[0]?.day ?? 'z').localeCompare(b.reasons[0]?.day ?? 'z') || a.matter.client.localeCompare(b.matter.client));

@@ -65,7 +65,19 @@ async function desk({page:p,calls,db}){
   await hidden(task);
   await lookup('preferred contact method');
   await file(p,'Robin Fields');
-  console.log('PASS keyboard navigation, search, active results and exclusions');
+  const target=p.locator('#workspace-task-'+uid(103));
+  await visible(target);
+  await focus(target);
+  assert.match(await target.innerText(),/Confirm preferred contact method/);
+  // A queued dialog close event must not erase a newly opened search.
+  for(let i=0;i<4;i++){
+    await p.keyboard.press('Control+k');
+    await visible(combo);
+    await p.keyboard.press('Escape');
+    await lookup('preferred contact method');
+    await focus(target);
+  }
+  console.log('PASS keyboard navigation, rapid reopen, exact task focus, results and exclusions');
 
   await section(p,'History');
   const history=p.locator('.matter-history'), type=lbl(history,'Filter history by type'), query=lbl(history,'Search matter history');

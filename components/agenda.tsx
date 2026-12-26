@@ -1,4 +1,5 @@
 'use client';
+import { AgendaCheck } from './agenda-check';
 import { CalendarPack } from './calendar-pack';
 import { useMemo,useState } from 'react';
 import { useMissionControl } from '@/lib/store';
@@ -42,7 +43,8 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
    <div className="desk-range">{ranges.map((name,i)=><button key={name} type="button" aria-pressed={range===name} onClick={()=>{setRange(name);setLimit(40);setQuery('');}}>{name} <b>{groups[i].length}</b></button>)}</div>
    <div className="desk-sub"><p>Verify recorded dates and internal targets against the official calendar.</p>
      <input aria-label="Filter agenda" placeholder="Client, owner or title" type="search" value={query} onChange={e=>{setLimit(40);setQuery(e.target.value);}}/></div>
-   <p className="desk-privacy">Save .ics requests a one-day alert. Import it and check your calendar. Changes do not sync.</p>
+   <AgendaCheck today={today} entries={list}/>
+   <p className="desk-privacy">Import .ics files manually. Verify alerts and any changes.</p>
    <CalendarPack today={today} entries={list}/>
    <div aria-live="polite">{downloaded&&<p className="desk-success">{downloaded}</p>}</div>
    {!filtered.length&&<p className="desk-sub">No matching entries. Check your calendar independently.</p>}
