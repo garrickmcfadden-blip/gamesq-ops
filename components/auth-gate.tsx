@@ -1,7 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+
+// Selects the appropriate workspace tools. Supabase policies still control data access.
+const AttorneyView = createContext(false);
+export const useAttorneyView = () => useContext(AttorneyView);
 
 const AUTHORIZED_EMAILS = new Set([
   'garrick@gamesqlaw.com',
@@ -14,12 +18,13 @@ function isAuthorizedEmail(email?: string | null) {
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
-  const [authed, setAuthed] = useState(false);
+  const [viewer, setViewer] = useState<{ id: string; email?: string } | null>(null);
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
 
   useEffect(() => {
     let mounted = true;
+    let authChanged = false;
 
     const timeout = window.setTimeout(() => {
       if (!mounted) return;
@@ -30,22 +35,22 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     async function loadSession() {
       try {
         const { data, error } = await supabase.auth.getSession();
-        if (!mounted) return;
+        if (!mounted || authChanged) return;
         if (error) {
-          setAuthed(false);
+          setViewer(null);
           setMessage(error.message);
         } else if (data.session && isAuthorizedEmail(data.session.user.email)) {
-          setAuthed(true);
+          setViewer(data.session.user);
         } else if (data.session) {
-          setAuthed(false);
+          setViewer(null);
           setMessage('This GAMESQ account is not authorized for Mission Control.');
           await supabase.auth.signOut();
         } else {
-          setAuthed(false);
+          setViewer(null);
         }
       } catch (error) {
-        if (!mounted) return;
-        setAuthed(false);
+        if (!mounted || authChanged) return;
+        setViewer(null);
         setMessage(error instanceof Error ? error.message : 'Unable to check session.');
       } finally {
         if (mounted) {
@@ -59,11 +64,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
+      authChanged = true;
       if (session && isAuthorizedEmail(session.user.email)) {
-        setAuthed(true);
+        setViewer(session.user);
         setMessage('');
       } else {
-        setAuthed(false);
+        setViewer(null);
         if (session) {
           setMessage('This GAMESQ account is not authorized for Mission Control.');
           void supabase.auth.signOut();
@@ -96,14 +102,14 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
   async function signOut() {
     await supabase.auth.signOut();
-    setAuthed(false);
+    setViewer(null);
   }
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-white/70">Loading Mission Control…</div>;
   }
 
-  if (!authed) {
+  if (!viewer) {
     return (
       <main className="flex min-h-screen items-center justify-center px-6 py-8">
         <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-6 shadow-glow backdrop-blur">
@@ -134,7 +140,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           Sign out
         </button>
       </div>
-      {children}
+      <AttorneyView.Provider key={viewer.id} value={viewer.email?.toLowerCase() === 'garrick@gamesqlaw.com'}>
+        {children}
+      </AttorneyView.Provider>
     </div>
   );
 }

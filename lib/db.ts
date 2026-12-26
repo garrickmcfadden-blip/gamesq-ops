@@ -1,3 +1,4 @@
+import { readPages } from './read-pages';
 import { supabase } from '@/lib/supabase';
 import { taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
@@ -14,12 +15,16 @@ function numericCurrency(value?: string) {
 }
 
 export async function fetchMatters(): Promise<Matter[]> {
-  const { data, error } = await supabase.from('matters').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('matters').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
   const matterIds = data.map((row) => row.id);
   const notesMap = new Map<string, Matter['notes']>();
-  if (matterIds.length) {
-    const { data: notesData } = await supabase.from('matter_notes').select('id, matter_id, body, created_at').in('matter_id', matterIds).order('created_at', { ascending: false });
+  // Keep each filtered request short enough for normal URL limits.
+  for (let offset = 0; offset < matterIds.length; offset += 80) {
+    const batch = matterIds.slice(offset, offset + 80);
+    const notesData = await readPages((start, end) => supabase.from('matter_notes')
+      .select('id, matter_id, body, created_at', { count: 'exact' }).in('matter_id', batch)
+      .order('created_at', { ascending: false }).order('id').range(start, end), note => note.id);
     (notesData ?? []).forEach((note) => {
       const bucket = notesMap.get(note.matter_id) ?? [];
       bucket.push({ id: note.id, matterId: note.matter_id, body: note.body, createdAt: note.created_at ?? undefined });
@@ -54,26 +59,26 @@ export async function fetchMatters(): Promise<Matter[]> {
 }
 
 export async function fetchContacts(): Promise<Contact[]> {
-  const { data, error } = await supabase.from('contacts').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('contacts').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id ?? undefined, name: row.name, role: row.role, phone: row.phone ?? undefined, email: row.email ?? undefined }));
 }
 
 export async function fetchTasks(): Promise<Task[]> {
-  const { data, error } = await supabase.from('tasks').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('tasks').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, title: row.title, owner: row.owner, due: row.due_at ?? 'No due date', priority: row.priority, status: row.status }));
 }
 
 export async function fetchWaitingItems(): Promise<WaitingItem[]> {
-  const { data, error } = await supabase.from('waiting_items').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('waiting_items').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, subject: row.subject, waitingOn: row.waiting_on, age: row.age_label ?? '', next: row.next_step ?? '' }));
 }
 
 export async function fetchEvents(): Promise<EventItem[]> {
-  const { data, error } = await supabase.from('events').select('*').order('starts_at', { ascending: true });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('events').select('*', { count: 'exact' })
+    .order('starts_at', { ascending: true }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({
     id: row.id,
     matterId: row.matter_id ?? undefined,
@@ -85,14 +90,14 @@ export async function fetchEvents(): Promise<EventItem[]> {
 }
 
 export async function fetchMoneyItems(): Promise<MoneyItem[]> {
-  const { data, error } = await supabase.from('money_items').select('*').order('updated_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('money_items').select('*', { count: 'exact' })
+    .order('updated_at', { ascending: false }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, status: row.status, amount: currency(row.amount), next: row.next_step ?? '' }));
 }
 
 export async function fetchActivity(): Promise<ActivityItem[]> {
-  const { data, error } = await supabase.from('activity_log').select('*').order('created_at', { ascending: false });
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('activity_log').select('*', { count: 'exact' })
+    .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
   return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, createdAt: new Date(row.created_at).toLocaleString(), type: row.activity_type, summary: row.summary }));
 }
 
@@ -221,6 +226,20 @@ export async function createWaitingItemRecord(input: { matterId: string; subject
   if (error) throw error;
 }
 
+// A dated operational entry only. Never write an attorney assessment into the shared feed.
+export async function saveTouch(matterId: string, summary: string): Promise<ActivityItem> {
+  const id = crypto.randomUUID();
+  const { data, error } = await supabase.from('activity_log')
+    .insert({ id, matter_id: matterId, activity_type: 'note', summary })
+    .select('id,matter_id,activity_type,summary,created_at');
+  const row = data?.[0];
+  if (error || data?.length !== 1 || row?.id !== id || row?.matter_id !== matterId ||
+      row?.activity_type !== 'note' || row?.summary !== summary || !row?.created_at) {
+    throw new Error('Unconfirmed activity');
+  }
+  return { id, matterId, type: 'note', summary, createdAt: new Date(row.created_at).toLocaleString() };
+}
+
 export async function createActivityRecord(input: { matterId: string; type: ActivityItem['type']; summary: string }) {
   const { error } = await supabase.from('activity_log').insert({
     matter_id: input.matterId,
@@ -297,8 +316,8 @@ export async function upsertMatterMilestoneRecord(matterId: string, updates: Par
 }
 
 export async function fetchMatterMilestones(): Promise<MatterMilestone[]> {
-  const { data, error } = await supabase.from('matter_milestones').select('*');
-  if (error) throw error;
+  const data = await readPages((start, end) => supabase.from('matter_milestones').select('*', { count: 'exact' })
+    .order('matter_id').range(start, end), row => row.matter_id);
   return (data ?? []).map((row) => ({
     matterId: row.matter_id,
     leadCreatedAt: row.lead_created_at ?? undefined,

@@ -60,7 +60,7 @@ export function verifiedTaskRows(data: unknown, id: string, expected?: Task): Ta
   return task;
 }
 
-type Marker = { version: 1; kind: 'create' | 'status'; id: string; hash: string; source: 'matter' | 'queue'; status: Task['status'] };
+type Marker = { version: 1; kind: 'create' | 'status'; id: string; hash: string; source: 'matter' | 'queue' | 'brief'; status: Task['status'] };
 export type TaskSaveView = { ready: boolean; busy: boolean; creation: 'idle' | 'saving' | 'unverified'; updates: Record<string, 'saving' | 'unverified'>; recovery: Marker[]; error: string };
 export const initialTaskSaveView: TaskSaveView = { ready: false, busy: false, creation: 'idle', updates: {}, recovery: [], error: '' };
 type Dependencies = {
@@ -93,7 +93,7 @@ export class TaskSaves {
     for (const value of values) {
       if (!value || typeof value !== 'object' || Object.keys(value).sort().join(',') !== 'hash,id,kind,source,status,version') throw new Error('Task recovery metadata is invalid.');
       const row = value as Marker;
-      if (row.version !== 1 || !['create', 'status'].includes(row.kind) || !uuid.test(row.id) || !/^[0-9a-f]{64}$/.test(row.hash) || !['matter', 'queue'].includes(row.source) || !statuses.includes(row.status) || ids.has(row.id)) throw new Error('Task recovery metadata is invalid.');
+      if (row.version !== 1 || !['create', 'status'].includes(row.kind) || !uuid.test(row.id) || !/^[0-9a-f]{64}$/.test(row.hash) || !['matter', 'queue', 'brief'].includes(row.source) || !statuses.includes(row.status) || ids.has(row.id)) throw new Error('Task recovery metadata is invalid.');
       ids.add(row.id);
     }
     if (values.filter(row => (row as Marker).kind === 'create').length > 1) throw new Error('Task recovery metadata is invalid.');
@@ -155,7 +155,7 @@ export class TaskSaves {
   }
   async create(input: Omit<Task, 'id'>, source: Marker['source']) {
     if (this.blocked()) return false;
-    if (!['matter', 'queue'].includes(source)) return false;
+    if (!['matter', 'queue', 'brief'].includes(source)) return false;
     try {
       const due = taskCreationDue(input.due);
       if (this.error === taskDueInputMessage) this.error = '';

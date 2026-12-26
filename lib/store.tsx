@@ -1,7 +1,10 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchAppSettings, createActivityRecord, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchTaskRecord, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
+import { localDay } from './calendar-day';
+import { touchLabels, touchText, isOpenMatter, type TouchKind } from './daily-brief';
+import { useAttorneyView } from '@/components/auth-gate';
+import { saveTouch, fetchAppSettings, createActivityRecord, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchTaskRecord, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
 import { defaultThresholds, KPIThresholds } from '@/lib/settings';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, TaskStatus, WaitingItem } from '@/lib/types';
 import type { SaveStatus } from '@/components/save-status';
@@ -24,7 +27,7 @@ interface MissionControlContextValue {
   updateMatter: (matterId: string, updates: Partial<Matter>) => Promise<void>;
   updateMatterMilestone: (matterId: string, updates: Partial<MatterMilestone>) => Promise<void>;
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
-  createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue') => Promise<boolean>;
+  createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<boolean>;
   taskSaves: TaskSaveView;
   recoverTaskSave: (id: string) => Promise<boolean>;
   createMatter: (input: {
@@ -58,6 +61,8 @@ interface MissionControlContextValue {
   updateWaitingItem: (waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) => Promise<void>;
   updateMoneyItem: (moneyItemId: string, input: { status: string; amount?: string; next?: string }) => Promise<void>;
   hydrated: boolean;
+  recordTouch: (matterId: string, kind: TouchKind, day: string) => Promise<boolean>;
+  touchState: 'idle' | 'saving' | 'unconfirmed';
   saveStatus: SaveStatus;
 }
 
@@ -81,6 +86,12 @@ function sortEventsByStart(events: EventItem[]) {
 }
 
 export function MissionControlProvider({ children }: { children: React.ReactNode }) {
+  const isAttorney = useAttorneyView();
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [touchState, setTouchState] = useState<'idle' | 'saving' | 'unconfirmed'>('idle');
+  const touchBusy = useRef(false);
+  const touchVersion = useRef(0);
   const [matters, setMatters] = useState<Matter[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -135,6 +146,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
 
   const refreshData = useCallback(async () => {
     const taskGeneration = taskReadGeneration.current;
+    const version = touchVersion.current;
     const [mattersData, contactsData, tasksData, waitingData, eventsData, moneyData, activityData, milestoneData, appSettings] = await Promise.all([
       fetchMatters(), fetchContacts(), fetchTasks(), fetchWaitingItems(), fetchEvents(), fetchMoneyItems(), fetchActivity(), fetchMatterMilestones(), fetchAppSettings(),
     ]);
@@ -148,7 +160,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     setWaitingOn(waitingData);
     setEvents(sortEventsByStart(eventsData));
     setMoney(moneyData);
-    setActivity(activityData);
+    if (version === touchVersion.current) setActivity(activityData);
     setMilestones(milestoneData);
     const thresholdSetting = appSettings.find((row: { key: string; value: KPIThresholds }) => row.key === 'kpi_thresholds');
     if (thresholdSetting?.value) setThresholdsState({ ...defaultThresholds, ...thresholdSetting.value });
@@ -160,15 +172,25 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       try {
         if (!active) return;
         await refreshData();
+        if (active) setHydrated(true);
       } catch (error) {
         if (active) pulseStatus({ type: 'error', message: error instanceof Error ? error.message : 'Mission Control failed to load.' });
-      } finally {
-        if (active) setHydrated(true);
+        if (active) setLoadFailed(true);
       }
     }
     hydrate();
     return () => { active = false; };
-  }, [pulseStatus, refreshData]);
+  }, [pulseStatus, refreshData, loadAttempt]);
+
+  // A failed optimistic edit followed by a failed read leaves the queue unreliable.
+  const reloadAfterFailure = useCallback(async () => {
+    try {
+      await refreshData();
+    } catch {
+      setLoadFailed(true);
+      setHydrated(false);
+    }
+  }, [refreshData]);
 
   const setThresholds = useCallback((thresholds: KPIThresholds) => {
     setThresholdsState(thresholds);
@@ -180,6 +202,28 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
 
   const value = useMemo<MissionControlContextValue>(() => ({
     matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus, taskSaves,
+    touchState,
+    recordTouch: async (matterId, kind, day) => {
+      if (!isAttorney || touchBusy.current || !Object.hasOwn(touchLabels, kind) ||
+          !matters.some(m => m.id === matterId && isOpenMatter(m)) ||
+          !day || localDay(day) !== day || day > localDay(new Date())!) return false;
+      const summary = touchText(kind, day);
+      if (activity.some(a => a.matterId === matterId && a.type === 'note' && a.summary === summary)) return false;
+      touchBusy.current = true;
+      setTouchState('saving');
+      try {
+        const saved = await saveTouch(matterId, summary);
+        touchVersion.current++;
+        setActivity(current => [saved, ...current.filter(item => item.id !== saved.id)]);
+        setTouchState('idle');
+        touchBusy.current = false;
+        return true;
+      } catch {
+        // A lost response is ambiguous. Do not retry on the user's behalf.
+        setTouchState('unconfirmed');
+        return false;
+      }
+    },
     recoverTaskSave: async (id) => {
       const controller = taskController.current;
       if (!controller) return false;
@@ -194,7 +238,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         await updateMatterRecord(matterId, updates);
         pulseStatus({ type: 'success', message: 'Matter changes saved.' });
       } catch {
-        void refreshData();
+        void reloadAfterFailure();
         pulseStatus({ type: 'error', message: 'Matter changes failed to save.' });
       }
     },
@@ -215,7 +259,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         await upsertMatterMilestoneRecord(matterId, normalizedUpdates);
         pulseStatus({ type: 'success', message: 'Milestone saved.' });
       } catch {
-        void refreshData();
+        void reloadAfterFailure();
         pulseStatus({ type: 'error', message: 'Milestone failed to save.' });
       }
     },
@@ -247,7 +291,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         setSelectedMatterId(data.id);
         pulseStatus({ type: 'success', message: 'Matter created.' });
       } catch {
-        void refreshData();
+        void reloadAfterFailure();
         pulseStatus({ type: 'error', message: 'Matter failed to create.' });
       }
     },
@@ -255,25 +299,25 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       const optimistic: Contact = { id: `contact-${crypto.randomUUID()}`, ...input };
       setContacts((current) => [optimistic, ...current]);
       pulseStatus({ type: 'saving', message: 'Saving contact…' });
-      try { await createContactRecord(input); pulseStatus({ type: 'success', message: 'Contact saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Contact failed to save.' }); }
+      try { await createContactRecord(input); pulseStatus({ type: 'success', message: 'Contact saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Contact failed to save.' }); }
     },
     createWaitingItem: async (input) => {
       const optimistic: WaitingItem = { id: `waiting-${crypto.randomUUID()}`, matterId: input.matterId, subject: input.subject, waitingOn: input.waitingOn, age: input.age || '', next: input.next || '' };
       setWaitingOn((current) => [optimistic, ...current]);
       pulseStatus({ type: 'saving', message: 'Saving waiting item…' });
-      try { await createWaitingItemRecord(input); pulseStatus({ type: 'success', message: 'Waiting item saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Waiting item failed to save.' }); }
+      try { await createWaitingItemRecord(input); pulseStatus({ type: 'success', message: 'Waiting item saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to save.' }); }
     },
     createActivity: async (input) => {
       const optimistic: ActivityItem = { id: `activity-${crypto.randomUUID()}`, matterId: input.matterId, type: input.type, summary: input.summary, createdAt: new Date().toLocaleString() };
       setActivity((current) => [optimistic, ...current]);
       pulseStatus({ type: 'saving', message: 'Saving activity…' });
-      try { await createActivityRecord(input); pulseStatus({ type: 'success', message: 'Activity saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Activity failed to save.' }); }
+      try { await createActivityRecord(input); pulseStatus({ type: 'success', message: 'Activity saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Activity failed to save.' }); }
     },
     createMoneyItem: async (input) => {
       const optimistic: MoneyItem = { id: `money-${crypto.randomUUID()}`, matterId: input.matterId, status: input.status, amount: formatCurrency(input.amount), next: input.next || '' };
       setMoney((current) => [optimistic, ...current]);
       pulseStatus({ type: 'saving', message: 'Saving money item…' });
-      try { await createMoneyItemRecord(input); pulseStatus({ type: 'success', message: 'Money item saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Money item failed to save.' }); }
+      try { await createMoneyItemRecord(input); pulseStatus({ type: 'success', message: 'Money item saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Money item failed to save.' }); }
     },
     createMatterNote: async (input) => {
       const optimisticNote = { id: `note-${crypto.randomUUID()}`, matterId: input.matterId, body: input.body, createdAt: new Date().toISOString() };
@@ -292,28 +336,28 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       const optimistic: EventItem = { id: `event-${crypto.randomUUID()}`, matterId: input.matterId, title: input.title, type: input.kind, time: formatEventTime(input.startsAt), startsAt: input.startsAt };
       setEvents((current) => sortEventsByStart([optimistic, ...current]));
       pulseStatus({ type: 'saving', message: 'Saving event…' });
-      try { await createEventRecord(input); pulseStatus({ type: 'success', message: 'Event saved.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Event failed to save.' }); }
+      try { await createEventRecord(input); pulseStatus({ type: 'success', message: 'Event saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Event failed to save.' }); }
     },
     deleteTask: async (taskId) => {
       if (!taskController.current || taskController.current.blocked(taskId)) return;
       setTasks((current) => current.filter((task) => task.id !== taskId));
       pulseStatus({ type: 'saving', message: 'Deleting task…' });
-      try { await deleteTaskRecord(taskId); pulseStatus({ type: 'success', message: 'Task deleted.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Task failed to delete.' }); }
+      try { await deleteTaskRecord(taskId); pulseStatus({ type: 'success', message: 'Task deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Task failed to delete.' }); }
     },
     deleteEvent: async (eventId) => {
       setEvents((current) => current.filter((event) => event.id !== eventId));
       pulseStatus({ type: 'saving', message: 'Deleting event…' });
-      try { await deleteEventRecord(eventId); pulseStatus({ type: 'success', message: 'Event deleted.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Event failed to delete.' }); }
+      try { await deleteEventRecord(eventId); pulseStatus({ type: 'success', message: 'Event deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Event failed to delete.' }); }
     },
     deleteWaitingItem: async (waitingItemId) => {
       setWaitingOn((current) => current.filter((item) => item.id !== waitingItemId));
       pulseStatus({ type: 'saving', message: 'Deleting waiting item…' });
-      try { await deleteWaitingItemRecord(waitingItemId); pulseStatus({ type: 'success', message: 'Waiting item deleted.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Waiting item failed to delete.' }); }
+      try { await deleteWaitingItemRecord(waitingItemId); pulseStatus({ type: 'success', message: 'Waiting item deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to delete.' }); }
     },
     deleteMoneyItem: async (moneyItemId) => {
       setMoney((current) => current.filter((item) => item.id !== moneyItemId));
       pulseStatus({ type: 'saving', message: 'Deleting money item…' });
-      try { await deleteMoneyItemRecord(moneyItemId); pulseStatus({ type: 'success', message: 'Money item deleted.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Money item failed to delete.' }); }
+      try { await deleteMoneyItemRecord(moneyItemId); pulseStatus({ type: 'success', message: 'Money item deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Money item failed to delete.' }); }
     },
     deleteMatterNote: async (noteId) => {
       const existingMatter = matters.find((matter) => matter.notes.some((note) => note.id === noteId));
@@ -333,20 +377,29 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     updateEvent: async (eventId, input) => {
       setEvents((current) => sortEventsByStart(current.map((event) => event.id === eventId ? { ...event, title: input.title, type: input.kind, startsAt: input.startsAt, time: formatEventTime(input.startsAt) } : event)));
       pulseStatus({ type: 'saving', message: 'Saving event changes…' });
-      try { await updateEventRecord(eventId, input); pulseStatus({ type: 'success', message: 'Event updated.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Event failed to update.' }); }
+      try { await updateEventRecord(eventId, input); pulseStatus({ type: 'success', message: 'Event updated.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Event failed to update.' }); }
     },
     updateWaitingItem: async (waitingItemId, input) => {
       setWaitingOn((current) => current.map((item) => item.id === waitingItemId ? { ...item, subject: input.subject, waitingOn: input.waitingOn, age: input.age || '', next: input.next || '' } : item));
       pulseStatus({ type: 'saving', message: 'Saving waiting item changes…' });
-      try { await updateWaitingItemRecord(waitingItemId, input); pulseStatus({ type: 'success', message: 'Waiting item updated.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Waiting item failed to update.' }); }
+      try { await updateWaitingItemRecord(waitingItemId, input); pulseStatus({ type: 'success', message: 'Waiting item updated.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to update.' }); }
     },
     updateMoneyItem: async (moneyItemId, input) => {
       setMoney((current) => current.map((item) => item.id === moneyItemId ? { ...item, status: input.status, amount: formatCurrency(input.amount), next: input.next || '' } : item));
       pulseStatus({ type: 'saving', message: 'Saving money item changes…' });
-      try { await updateMoneyItemRecord(moneyItemId, input); pulseStatus({ type: 'success', message: 'Money item updated.' }); } catch { void refreshData(); pulseStatus({ type: 'error', message: 'Money item failed to update.' }); }
+      try { await updateMoneyItemRecord(moneyItemId, input); pulseStatus({ type: 'success', message: 'Money item updated.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Money item failed to update.' }); }
     },
-  }), [activity, contacts, events, hydrated, matters, milestones, money, pulseStatus, refreshData, saveStatus, selectedMatterId, setThresholds, taskSaves, tasks, thresholds, waitingOn]);
+  }), [activity, contacts, events, hydrated, isAttorney, touchState, matters, milestones, money, pulseStatus, reloadAfterFailure, saveStatus, selectedMatterId, setThresholds, taskSaves, tasks, thresholds, waitingOn]);
 
+  if (!hydrated) return (
+    <main className="mx-auto mt-24 max-w-lg rounded-2xl bg-white p-8 text-gam-blue">
+      <h1 className="text-2xl font-semibold">Mission Control</h1>
+      {loadFailed ? <div role="alert">
+        <p className="my-4">Could not load the workspace. Tasks, deadlines and follow-ups are unavailable. Check your calendar directly.</p>
+        <button type="button" className="rounded-lg bg-gam-blue px-4 py-3 text-white" onClick={() => { setLoadFailed(false); setLoadAttempt(n => n + 1); }}>Retry loading</button>
+      </div> : <p role="status" className="mt-4">Loading matters, tasks and follow-ups…</p>}
+    </main>
+  );
   return <MissionControlContext.Provider value={value}>{children}</MissionControlContext.Provider>;
 }
 
