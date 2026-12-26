@@ -98,7 +98,7 @@ export async function fetchMoneyItems(): Promise<MoneyItem[]> {
 export async function fetchActivity(): Promise<ActivityItem[]> {
   const data = await readPages((start, end) => supabase.from('activity_log').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, createdAt: new Date(row.created_at).toLocaleString(), type: row.activity_type, summary: row.summary }));
+  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, createdAt: row.created_at, type: row.activity_type, summary: row.summary }));
 }
 
 export async function updateMatterRecord(matterId: string, updates: Partial<Matter>) {
@@ -237,7 +237,7 @@ export async function saveTouch(matterId: string, summary: string): Promise<Acti
       row?.activity_type !== 'note' || row?.summary !== summary || !row?.created_at) {
     throw new Error('Unconfirmed activity');
   }
-  return { id, matterId, type: 'note', summary, createdAt: new Date(row.created_at).toLocaleString() };
+  return { id, matterId, type: 'note', summary, createdAt: row.created_at };
 }
 
 export async function createActivityRecord(input: { matterId: string; type: ActivityItem['type']; summary: string }) {

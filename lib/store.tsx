@@ -45,7 +45,7 @@ interface MissionControlContextValue {
     claimNumber?: string;
     adjusterName?: string;
     adjusterPhone?: string;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   createContact: (input: { matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) => Promise<void>;
   createWaitingItem: (input: { matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) => Promise<void>;
   createActivity: (input: { matterId: string; type: ActivityItem['type']; summary: string }) => Promise<void>;
@@ -282,17 +282,18 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         claimNumber: input.claimNumber, adjusterName: input.adjusterName, adjusterPhone: input.adjusterPhone,
         value: formatCurrency(input.projectedValue), incidentDate: input.incidentDate || '', statute: input.statute || '', sourceType: undefined, sourceDetail: undefined, campaign: undefined, archived: false, archivedAt: undefined, createdAt: new Date().toISOString(), notes: [],
       };
-      setMatters((current) => [optimisticMatter, ...current]);
-      setSelectedMatterId(optimisticId);
       pulseStatus({ type: 'saving', message: 'Creating matter…' });
       try {
         const data = await createMatterRecord(input);
-        setMatters((current) => current.map((m) => m.id === optimisticId ? { ...m, id: data.id, value: data.projected_value ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(data.projected_value) : '$0' } : m));
-        setSelectedMatterId(data.id);
+        if(!data?.id)throw new Error('No saved matter ID');
+        const saved = { ...optimisticMatter, id:data.id, createdAt:new Date().toISOString() };
+        setMatters(current=>[saved,...current.filter(m=>m.id!==data.id)]);
         pulseStatus({ type: 'success', message: 'Matter created.' });
+        return true;
       } catch {
         void reloadAfterFailure();
-        pulseStatus({ type: 'error', message: 'Matter failed to create.' });
+        pulseStatus({ type: 'error', message: 'Matter creation was not confirmed.' });
+        return false;
       }
     },
     createContact: async (input) => {
@@ -308,7 +309,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       try { await createWaitingItemRecord(input); pulseStatus({ type: 'success', message: 'Waiting item saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to save.' }); }
     },
     createActivity: async (input) => {
-      const optimistic: ActivityItem = { id: `activity-${crypto.randomUUID()}`, matterId: input.matterId, type: input.type, summary: input.summary, createdAt: new Date().toLocaleString() };
+      const optimistic: ActivityItem = { id: `activity-${crypto.randomUUID()}`, matterId: input.matterId, type: input.type, summary: input.summary, createdAt: new Date().toISOString() };
       setActivity((current) => [optimistic, ...current]);
       pulseStatus({ type: 'saving', message: 'Saving activity…' });
       try { await createActivityRecord(input); pulseStatus({ type: 'success', message: 'Activity saved.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Activity failed to save.' }); }

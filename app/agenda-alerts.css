@@ -1,0 +1,27 @@
+.agenda-alerts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+  align-items: center;
+  color: var(--ws-ink, #101b3c);
+  border-left: 3px solid var(--ws-accent, #ff6939);
+  padding: 3px 0 3px 16px;
+  margin: 0 0 18px;
+}
+.agenda-alerts > div { flex: 1 1 360px; min-width: 0; }
+.agenda-alerts h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; font-size: 14px; font-weight: 660; }
+.agenda-alerts h2 span { font-size: 13px; color: #8f330e; font-weight: 550; }
+.agenda-alerts p { color: var(--ws-muted, #54637c); font-size: 13px; line-height: 1.48; margin: 3px 0 0; }
+.agenda-alerts button {
+  border: 1px solid #b6c3d6;
+  border-radius: 8px;
+  background: white;
+  color: var(--ws-ink, #101b3c);
+  font-size: 13px;
+  font-weight: 610;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+.agenda-alerts button:not(:disabled):hover { border-color: #101b3c; }
+.agenda-alerts button:focus-visible { outline: 3px solid #163974; outline-offset: 3px; }
+.agenda-alerts button:disabled { color: #5a6980; background: transparent; opacity: 1; cursor: default; }

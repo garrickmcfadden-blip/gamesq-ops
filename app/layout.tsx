@@ -1,4 +1,10 @@
 import './globals.css';
+import './workspace-design.css';
+import './brief-design.css';
+import './readiness.css';
+import './history.css';
+import './agenda-alerts.css';
+import './desk.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

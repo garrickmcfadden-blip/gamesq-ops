@@ -1,10 +1,20 @@
 'use client';
 
+import { DeskSearch, Icon, views, type View } from '@/components/desk-search';
+import { NetComparison } from '@/components/net-comparison';
+import { AgendaAlerts } from '@/components/agenda-alerts';
+import { Agenda } from '@/components/agenda';
+import { MatterHistory } from '@/components/matter-history';
+import { Readiness } from '@/components/readiness';
+import { useSignOut } from '@/components/auth-gate';
+import { useRef } from 'react';
+const sections = ['Overview', 'Tasks', 'History', 'Dates & records', 'Details', 'Money'] as const;
+type Section = typeof sections[number];
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import { DailyBrief, useLocalDay } from '@/components/daily-brief';
 import { useAttorneyView } from '@/components/auth-gate';
-import { localDay, taskUrgencyWeight } from '@/lib/calendar-day';
+import { dayGap, localDay, taskUrgencyWeight } from '@/lib/calendar-day';
 import { isOpenMatter } from '@/lib/daily-brief';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { ClientContactSummary } from '@/components/client-contact-summary';
@@ -119,10 +129,6 @@ function formatCompactCurrency(value: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
 }
 
-function isImminentStep(next?: string) {
-  if (!next) return false;
-  return /(today|tomorrow|this week|immediate|imminent|asap|urgent|call|follow up|follow-up|review|finalize|sign|send)/i.test(next);
-}
 
 function editEventFormValue(item: { title: string; type: string; startsAt?: string }) {
   const { date, time } = dateTimeFormParts(item.startsAt);
@@ -133,7 +139,19 @@ export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
   const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave } = useMissionControl();
-  const [activeView, setActiveView] = useState<'queue' | 'mission' | 'directory'>('queue');
+
+  const [activeView, setActiveView] = useState<View>('queue');
+  const [section,setSection] = useState<Section>('Overview');
+  const signOut = useSignOut();
+  const capture = useRef<HTMLDialogElement>(null);
+  const [captureMismatch,setCaptureMismatch]=useState(false);
+  const [captureError,setCaptureError] = useState(false);
+  const [captureNotice,setCaptureNotice] = useState('');
+  const pageTitle = useRef<HTMLHeadingElement>(null);
+  const [focusStat,setFocusStat]=useState('');
+  const [expandedFilters,setExpandedFilters]=useState(false);
+  const [savingIntake,setSavingIntake]=useState(false);
+  const [unconfirmedIntake,setUnconfirmedIntake]=useState(false);
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<'all' | Stage>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | Matter['priority']>('all');
@@ -158,7 +176,7 @@ export function MissionControl() {
   const [editingWaitingId, setEditingWaitingId] = useState<string | null>(null);
   const [editingMoneyId, setEditingMoneyId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void; confirmLabel?:string } | null>(null);
   const requestMatterFocus = useMatterDestinationFocus(activeView);
   const waitingEditor = useWaitingEditorCancel(editingWaitingId, () => {
     setEditingWaitingId(null);
@@ -166,13 +184,14 @@ export function MissionControl() {
   });
 
   const filteredMatters = useMemo(() => matters.filter((matter) => {
-    const haystack = `${matter.title} ${matter.client} ${matter.sourceType ?? ''} ${matter.owner}`.toLowerCase();
+    if (activeView !== 'directory') return !matter.archived;
+    const haystack = `${matter.claimNumber ?? ''} ${matter.title} ${matter.client} ${matter.sourceType ?? ''} ${matter.owner}`.toLowerCase();
     const matchesSearch = !search || haystack.includes(search.toLowerCase());
     const matchesStage = stageFilter === 'all' || matter.stage === stageFilter;
     const matchesPriority = priorityFilter === 'all' || matter.priority === priorityFilter;
     const matchesArchived = showArchived ? true : !matter.archived;
     return matchesSearch && matchesStage && matchesPriority && matchesArchived;
-  }), [matters, priorityFilter, search, showArchived, stageFilter]);
+  }), [activeView, matters, priorityFilter, search, showArchived, stageFilter]);
 
   const directoryMatters = useMemo(() => {
     const priorityOrder = { critical: 4, high: 3, medium: 2, low: 1 };
@@ -187,10 +206,11 @@ export function MissionControl() {
   // A free-text status like "Closed" should not hide an outstanding team task or event.
   const queueMatters = useMemo(() => matters.filter(m => !m.archived), [matters]);
   const queueIds = useMemo(() => new Set(queueMatters.map(m => m.id)), [queueMatters]);
+
   const openMatters = useMemo(() => queueMatters.filter(isOpenMatter), [queueMatters]);
   const openIds = useMemo(() => new Set(openMatters.map(m => m.id)), [openMatters]);
   const captureId = openIds.has(queueTaskMatterId) ? queueTaskMatterId : '';
-  const summaryStats = useMemo(() => {
+  const {summaryStats, urgentMatterIds} = useMemo(() => {
     const activeMatters = openMatters;
     const now = new Date();
     const weekAgo = new Date(now);
@@ -205,8 +225,8 @@ export function MissionControl() {
     const statuteRiskMatters = activeMatters.filter((matter) => {
       const statute = parseDateLike(matter.statute);
       if (!statute) return false;
-      const diff = Math.ceil((statute.getTime() - now.getTime()) / 86400000);
-      return diff <= 60;
+      const day = localDay(matter.statute);
+      return day && dayGap(today,day) <= 60;
     });
 
     const urgentMatterIds = new Set<string>();
@@ -218,28 +238,38 @@ export function MissionControl() {
 
     const needGarrick = activeMatters.filter((matter) => urgentMatterIds.has(matter.id) && /garrick/i.test(matter.owner)).length;
 
-    const waitingCount = waitingOn.length;
-    const waitingStale = waitingOn.filter((item) => countWaitingAgeDays(item.age) > 7).length;
+    const relevantWaiting = waitingOn.filter(item=>openIds.has(item.matterId));
+    const waitingCount = relevantWaiting.length;
+    const waitingStale = relevantWaiting.filter(item=>countWaitingAgeDays(item.age)>7).length;
+    const tracked = money.filter(item=>openIds.has(item.matterId));
+    const recorded = tracked.reduce((sum,item)=>sum+parseCurrencyAmount(item.amount),0);
 
-    const feesInPipeline = money.reduce((sum, item) => sum + parseCurrencyAmount(item.amount), 0);
-    const likelyThirty = money.filter((item) => isImminentStep(item.next)).reduce((sum, item) => sum + parseCurrencyAmount(item.amount), 0);
-
-    return [
+    return { urgentMatterIds,summaryStats:[
       { label: 'Active matters', value: String(activeMatters.length), delta: `${newThisWeek >= 0 ? '+' : ''}${newThisWeek} this week` },
       { label: 'Urgent items', value: String(urgentMatterIds.size), delta: `${needGarrick} need Garrick` },
       { label: 'Waiting on others', value: String(waitingCount), delta: `${waitingStale} stale > 7 days` },
-      { label: 'Fees in pipeline', value: formatCompactCurrency(feesInPipeline), delta: `${formatCompactCurrency(likelyThirty)} likely < 30d` },
-    ];
+
+      { label: 'Tracked amounts', value: tracked.length ? formatCompactCurrency(recorded) : 'No entries', delta: tracked.length+' entries · open files' },
+    ]};
   }, [openMatters, openIds, money, tasks, waitingOn, today]);
 
+  const drilldown = openMatters.flatMap(m=>{
+    const shared={id:m.id,name:m.client,owner:m.owner||'Unassigned'};
+    if(focusStat==='Waiting on others')return waitingOn.filter(w=>w.matterId===m.id).map(w=>({...shared,action:w.subject+' · '+(w.next||'Follow up'),age:w.age||'Age unknown'}));
+    if(focusStat==='Tracked amounts')return money.filter(item=>item.matterId===m.id).map(item=>({...shared,action:item.status+' · '+(item.next||'Check status'),age:item.amount}));
+    if(!focusStat || (focusStat==='Urgent items' && !urgentMatterIds.has(m.id)))return [];
+    const overdue=tasks.filter(t=>t.matterId===m.id&&t.status!=='done'&&taskUrgencyWeight(t.due,today)>=100).sort((a,b)=>a.due.localeCompare(b.due))[0];
+    return [{...shared,owner:overdue?.owner||shared.owner,action:overdue?.title||m.nextAction||'Check next action',
+      age:overdue?'Past due · '+formatTaskDue(overdue.due):m.statute?'Statute · '+formatDateDisplay(m.statute):m.priority+' priority'}];
+  });
   const pipeline = useMemo(() => stageOrder.map((stage) => {
     const inStage = filteredMatters.filter((matter) => matter.stage === stage);
     const stuck = inStage.filter((matter) => Boolean(matter.blocker)).length;
-    const stale = inStage.filter((matter) => /today|yesterday/i.test(matter.lastActivity) === false && matter.lastActivity).length;
-    return { stage, count: inStage.length, stuck, stale, notes: inStage[0]?.status ?? 'No matters in this stage', matterIds: inStage.map((matter) => matter.id) };
+
+    return { stage, count: inStage.length, stuck };
   }), [filteredMatters]);
 
-  const kpis = useMemo(() => buildKpis(filteredMatters, tasks, milestones, today), [filteredMatters, tasks, milestones, today]);
+  const kpis = useMemo(() => buildKpis(filteredMatters, tasks, milestones, today, activity, thresholds.staleMatterDays), [filteredMatters, tasks, milestones, today, activity, thresholds.staleMatterDays]);
   const sourceKpis = useMemo(() => buildSourceKpis(filteredMatters, milestones, today), [filteredMatters, milestones, today]);
   const warnings = useMemo(() => buildWarnings(filteredMatters, tasks, milestones, thresholds, today), [filteredMatters, tasks, milestones, thresholds, today]);
   const selectedMatter = filteredMatters.find((matter) => matter.id === selectedMatterId) ?? matters.find((matter) => matter.id === selectedMatterId) ?? filteredMatters[0] ?? matters[0];
@@ -249,7 +279,7 @@ export function MissionControl() {
   const selectedTasks = tasks.filter((task) => task.matterId === selectedMatter?.id && task.status !== 'done');
   const selectedWaiting = waitingOn.filter((item) => item.matterId === selectedMatter?.id);
   const selectedMoney = money.find((item) => item.matterId === selectedMatter?.id);
-  const selectedActivity = activity.filter((item) => item.matterId === selectedMatter?.id);
+
   const selectedContacts = contacts.filter((item) => item.matterId === selectedMatter?.id);
 
   const triageTasks = useMemo(() => tasks.filter((task) => task.status !== 'done' && filteredMatters.some((matter) => matter.id === task.matterId)).slice().sort((a, b) => {
@@ -286,7 +316,8 @@ export function MissionControl() {
 
   const currentDay = today;
   const eventBuckets = useMemo(() => {
-    const base = events.filter((item) => !selectedMatter || !item.matterId || item.matterId === selectedMatter.id || filteredMatters.some((m) => m.id === item.matterId));
+
+    const base = events.filter(item => item.matterId === selectedMatter?.id);
     const now = new Date();
     const today: typeof base = [];
     const upcoming: typeof base = [];
@@ -303,14 +334,46 @@ export function MissionControl() {
     }
 
     return { today, upcoming, undated };
-  }, [events, filteredMatters, selectedMatter, currentDay]);
+  }, [events, selectedMatter, currentDay]);
 
-  function selectMatter(matterId?: string) {
-    if (matterId) {
-      requestMatterFocus();
-      setSelectedMatterId(matterId);
-      setActiveView('mission');
+  function go(view: View) {
+    setActiveView(view);
+    setShowNewMatter(false);
+    setCaptureNotice('');
+    requestAnimationFrame(()=>{pageTitle.current?.focus({preventScroll:true});window.scrollTo(0,0);});
+  }
+
+  function openCapture(id?:string){
+    setCaptureMismatch(!!queueTaskTitle.trim()&&!!id&&id!==captureId);
+    if(!queueTaskTitle.trim()) {
+      setQueueTaskMatterId(id && openIds.has(id)?id:'');
+      setQueueTaskOwner('Garrick');
+      setQueueTaskDue('');
     }
+    setCaptureError(false);
+    setCaptureNotice('');
+    capture.current?.showModal();
+  }
+
+  function selectMatter(matterId?:string) {
+    if(!matterId)return;
+    const change=()=>{
+      if(matterId!==selectedMatter?.id) {
+        setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
+        setNoteBody('');setContactForm({name:'',role:'client',phone:'',email:''});
+        setActivityForm({type:'note',summary:''});setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});
+        setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
+        setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
+      }
+      requestMatterFocus();setSection('Overview');setShowNewMatter(false);
+      setSelectedMatterId(matterId);setActiveView('mission');
+      requestAnimationFrame(()=>window.scrollTo(0,0));
+    };
+    const draft=noteBody||newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
+      editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean);
+    if(draft && matterId!==selectedMatter?.id) {
+      setConfirmAction({title:'Switch matters?',confirmLabel:'Discard draft and switch',message:'This will discard unsaved forms for '+selectedMatter?.client+'. Cancel to finish them in Case file.',action:change});
+    }else change();
   }
 
   async function submitTask() {
@@ -324,9 +387,14 @@ export function MissionControl() {
 
   async function submitQueueTask() {
     const matterId = captureId;
-    if (!matterId || !queueTaskTitle.trim()) return;
+    if (!matterId || !queueTaskTitle.trim() || captureMismatch) return;
     const due = queueTaskDue ? `${queueTaskDue}T09:00:00` : 'No due date';
-    if (await createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' }, 'queue')) setQueueTaskTitle('');
+
+    setCaptureError(false);
+    if (await createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' }, 'queue')) {
+      setCaptureNotice('Task saved for '+queueTaskOwner+' · '+openMatters.find(m=>m.id===matterId)?.client);
+      setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');capture.current?.close();
+    }else setCaptureError(true);
   }
 
   const taskCreationBlocked = !taskSaves.ready || taskSaves.busy || taskSaves.recovery.length >= 32 || taskSaves.creation !== 'idle';
@@ -339,9 +407,14 @@ export function MissionControl() {
     }
   }
 
-  function submitMatter() {
+  async function submitMatter() {
     if (!matterForm.title.trim() || !matterForm.client.trim()) return;
-    createMatter(matterForm);
+    if (savingIntake || unconfirmedIntake) return;
+    setSavingIntake(true);
+    const created = await createMatter(matterForm);
+    setSavingIntake(false);
+    if (!created) {setUnconfirmedIntake(true);return;}
+    setSearch('');setStageFilter('all');setPriorityFilter('all');
     setMatterForm({ title: '', client: '', stage: 'Intake', priority: 'medium', status: '', owner: 'Garrick', nextAction: '', blocker: '', projectedValue: '', incidentDate: '', statute: '', claimNumber: '', adjusterName: '', adjusterPhone: '' });
     setShowNewMatter(false);
   }
@@ -369,11 +442,11 @@ export function MissionControl() {
   }
 
   return (
-    <main className="workspace-shell">
+    <main className="workspace-shell" data-view={activeView}>
       <a href="#workspace-content" className="workspace-skip">Skip to workspace</a>
       {confirmAction ? (
         <ConfirmationDialog
-          title={confirmAction.title}
+          title={confirmAction.title} confirmLabel={confirmAction.confirmLabel}
           message={confirmAction.message}
           onCancel={() => setConfirmAction(null)}
           onConfirm={runConfirmedAction}
@@ -384,25 +457,46 @@ export function MissionControl() {
           <span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority /></span>
           <span><strong>GAMESQ</strong><small>Mission Control</small></span>
         </div>
+
+        <DeskSearch open={selectMatter} go={go} add={()=>openCapture()}/>
         <nav className="workspace-navigation" aria-label="Workspace views">
-          <button onClick={() => setActiveView('queue')} aria-pressed={activeView === 'queue'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'queue' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Daily Action Queue</button>
-          <button onClick={() => setActiveView('mission')} aria-pressed={activeView === 'mission'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'mission' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>Mission Control</button>
-          <button onClick={() => setActiveView('directory')} aria-pressed={activeView === 'directory'} className={`rounded-2xl px-4 py-2 text-sm font-semibold ${activeView === 'directory' ? 'bg-gam-orange text-white' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70'}`}>All Matters</button>
+          {(Object.keys(views) as View[]).map(key=><button key={key} onClick={()=>go(key)} aria-pressed={activeView===key}>
+            <Icon name={key}/><span>{views[key]}</span>
+          </button>)}
         </nav>
-        <div className="workspace-sidebar-footer"><span>GAMESQ, PLC</span><p>One matter.<br />One clear next step.</p></div>
+        <div className="workspace-sidebar-footer"><span>GAMESQ, PLC</span><p>Good People Hire Lawyers.<br/>Be Fair to Yourself.</p></div>
+        <div className="workspace-account"><span>{attorney?'Garrick':'Doug'}</span><button onClick={signOut}>Sign out</button></div>
       </aside>
+      <dialog className="desk-dialog desk-capture" ref={capture} aria-label="New task">
+        <header><h2>New task</h2><button type="button" aria-label="Close task" onClick={()=>capture.current?.close()}><Icon name="close"/></button></header>
+        <p>Confirm the matter before saving. All tasks are shared.</p>
+        {captureMismatch&&<p role="alert">This draft belongs to a different file. Close it to keep it, or clear it before adding a task on another file.</p>}
+        <form onSubmit={e=>{e.preventDefault();void submitQueueTask();}} className="desk-capture-form">
+         <label>Matter<select disabled={captureMismatch||taskCreationBlocked} value={captureId} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter"><option value="">Choose matter</option>{openMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select></label>
+         <label>Next action<input disabled={taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" /></label>
+         <label>Owner<select disabled={taskCreationBlocked} value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task owner"><option>Garrick</option><option>Doug</option></select></label>
+         <label>Due date<input disabled={taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => setQueueTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" /></label>
+                <button disabled={captureMismatch || taskCreationBlocked || !captureId || !queueTaskTitle.trim()} type="submit" className="rounded-xl bg-gam-orange px-5 py-2 text-sm font-semibold text-white">Add Task</button>
+
+        </form>
+        {(captureError || taskCreationBlocked) && <p role="status">{taskSaves.busy?'Checking task…':'Save unavailable. Close to check task status before retrying.'}</p>}
+        {queueTaskTitle&&<button type="button" className="desk-clear" disabled={taskCreationBlocked} onClick={()=>{setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');}}>Clear draft</button>}
+      </dialog>
       <div id="workspace-content" className="workspace-content flex flex-col gap-6" tabIndex={-1}>
         <header className="workspace-header">
           <div className="workspace-header-body">
             <div>
-              <p className="workspace-eyebrow">GAMESQ, PLC · Good People Hire Lawyers</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-gam-blue md:text-4xl">Mission Control</h1>
-              <p className="mt-3 max-w-3xl text-sm text-gam-blue/70 md:text-base">{activeView === 'queue' ? 'Check deadlines first. Keep the next promise to each client.' : 'Review the client, update the next action, and manage case work. Metrics follow below.'}</p>
+              <p className="workspace-eyebrow">{new Date(today+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</p>
+              <h1 tabIndex={-1} ref={pageTitle}>{views[activeView]}</h1>
             </div>
-            {activeView !== 'queue' ? <div className="workspace-new-matter"><button onClick={() => setShowNewMatter((v) => !v)} className="rounded-2xl bg-gam-orange px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110">{showNewMatter ? 'Close New Matter' : 'New Matter'}</button></div> : null}
+            <div className="desk-actions">
+              {activeView==='directory' && <button onClick={()=>setShowNewMatter(v=>!v)}>{showNewMatter?'Close intake':'New matter'}</button>}
+              <button className="desk-primary" onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
+            </div>
           </div>
         </header>
-
+        {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
+        <SaveStatusBanner status={saveStatus} />
         {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
           <section className="workspace-card" aria-label="Task save status" role="status">
             <p>{taskSaves.error || (!taskSaves.ready ? 'Checking task save availability…' : taskSaves.busy ? 'Task save or read is pending. Task actions are temporarily unavailable.' : 'A task save needs confirmation. Read it again before another task attempt.')}</p>
@@ -411,11 +505,14 @@ export function MissionControl() {
           </section>
         ) : null}
 
+        <div hidden={activeView!=='agenda'}><AgendaAlerts today={today}/></div>
         {activeView === 'queue' ? (
           <div className="space-y-6">
             {attorney && <DailyBrief today={today} open={selectMatter}
               flags={queueRiskWarnings.length + queueOverdueTasks.length}
               dueToday={queueTodayTasks.length + queueTodayEvents.length} />}
+
+            <Agenda today={today} open={selectMatter} add={openCapture} compact/>
             <div id="team-queue" tabIndex={-1}>
             <Card title="Daily Action Queue" subtitle="Check the firm calendar independently. Dates and tasks here depend on recorded entries.">
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -428,7 +525,7 @@ export function MissionControl() {
             </div>
 
             <div className="grid gap-6 xl:grid-cols-2">
-              <Card title="1. Overdue & Deadline Risk" subtitle="Clear this list before lower-priority work.">
+              <Card title="Overdue & deadline risk" subtitle="Clear this list before lower-priority work.">
                 <div className="space-y-3">
                   {queueRiskWarnings.map((warning, index) => <button key={`${warning.matterId}-${index}`} onClick={() => selectMatter(warning.matterId)} className="w-full rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-left"><p className="text-xs uppercase tracking-[0.18em] text-red-300">{warning.label}</p><p className="mt-1 text-sm font-semibold text-gam-blue">{warning.detail}</p></button>)}
                   {queueOverdueTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-red-500/30 bg-red-500/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {task.matter?.title} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
@@ -436,7 +533,7 @@ export function MissionControl() {
                 </div>
               </Card>
 
-              <Card title="2. Due Today" subtitle="Commitments requiring attention before the day closes.">
+              <Card title="Due today" subtitle="Commitments requiring attention before the day closes.">
                 <div className="space-y-3">
                   {queueTodayTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-orange/30 bg-gam-orange/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.owner} · {task.matter?.client} · {task.matter?.title}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
                   {queueTodayEvents.map((event) => <button key={event.id} onClick={() => selectMatter(event.matterId)} className="w-full rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-left"><p className="text-sm font-semibold text-gam-blue">{event.title}</p><p className="mt-1 text-xs text-gam-blue/60">{event.type} · {event.time}</p></button>)}
@@ -444,14 +541,14 @@ export function MissionControl() {
                 </div>
               </Card>
 
-              <Card title="3. Waiting on Others" subtitle="Items that need a follow-up, escalation, or a new deadline.">
+              <Card title="Waiting on others" subtitle="Items that need a follow-up, escalation, or a new deadline.">
                 <div className="space-y-3">
                   {queueStaleWaiting.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="w-full rounded-2xl border border-gam-peach/30 bg-gam-peach/10 p-4 text-left"><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><span className="text-xs font-semibold text-gam-orange">{item.age}</span></div><p className="mt-1 text-xs text-gam-blue/60">Waiting on {item.waitingOn} · Next: {item.next || 'Set a follow-up step'}</p></button>)}
                   {!queueStaleWaiting.length ? <p className="rounded-xl bg-white/70 p-4 text-sm text-gam-blue/65">No waiting item is more than seven days old.</p> : null}
                 </div>
               </Card>
 
-              <Card title="4. Assigned Work" subtitle="Upcoming and undated work. Keep case evaluation with Garrick.">
+              <Card title="Assigned work" subtitle="Upcoming and undated work. Keep case evaluation with Garrick.">
                 <div className="grid gap-5 md:grid-cols-2">
                   <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Garrick</h3><div className="mt-3 space-y-3">{queueGarrickTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueGarrickTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Garrick task.</p> : null}</div></div>
                   <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Doug</h3><div className="mt-3 space-y-3">{queueDougTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueDougTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Doug task.</p> : null}</div></div>
@@ -459,32 +556,63 @@ export function MissionControl() {
               </Card>
             </div>
 
-            <Card title="Quick Capture" subtitle="Add the next concrete action while it is in front of you.">
-              <div className="workspace-quick-capture">
-                <select disabled={taskCreationBlocked} value={captureId} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter"><option value="">Choose matter</option>{openMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select>
-                <input disabled={taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" />
-                <select disabled={taskCreationBlocked} value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task owner"><option>Garrick</option><option>Doug</option></select>
-                <input disabled={taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => setQueueTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" />
-                <button disabled={taskCreationBlocked || !captureId || !queueTaskTitle.trim()} onClick={submitQueueTask} className="rounded-xl bg-gam-orange px-5 py-2 text-sm font-semibold text-white">Add Task</button>
+
+          </div>
+        ) : activeView==='agenda' ? (<>
+          <Agenda today={today} open={selectMatter} add={openCapture}/>
+          <details className="workspace-section"><summary>All open tasks and dependencies</summary>
+<Card title={panels.triage.title} subtitle={panels.triage.subtitle}>
+              {warnings.length ? <div className="mb-4 space-y-2">{warnings.map((warning, idx) => <button key={`${warning.matterId}-${idx}`} onClick={() => selectMatter(warning.matterId)} className={`w-full rounded-xl border px-3 py-2 text-left ${warning.severity === 'high' ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-orange-500/40 bg-orange-500/10 text-orange-100'}`}><div className="text-xs uppercase tracking-[0.18em]">{warning.label}</div><div className="mt-1 text-sm">{warning.detail}</div></button>)}</div> : null}
+              <div className="space-y-3">
+                {triageTasks.map((task) => {
+                  const matter = matters.find((item) => item.id === task.matterId);
+                  return (
+                    <button key={task.id} onClick={() => selectMatter(task.matterId)} className={`w-full rounded-2xl border p-4 text-left transition hover:scale-[1.01] hover:border-gam-blue/20 ${severityClasses(task.priority)} ${selectedMatterId === task.matterId ? 'ring-1 ring-gam-peach/70' : ''}`}>
+                      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">{task.title}</p><span className="rounded-full border border-gam-blue/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-gam-blue/70">{task.priority}</span></div>
+                      <p className="mt-2 text-sm text-gam-blue/75">{matter?.title}</p>
+                      <div className="mt-3 flex items-center justify-between text-xs text-gam-blue/60"><span>Owner: {task.owner}</span><span>{formatTaskDue(task.due)}</span></div>
+                    </button>
+                  );
+                })}
               </div>
             </Card>
-          </div>
-        ) : (
-          <>
-        <Card title="Find Matters" subtitle="Search and filter the cases in your workspace">
-<div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search client or matter" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Search client or matter" />
+
+<Card title={panels.waiting.title} subtitle={panels.waiting.subtitle}>
+              <div className="space-y-3">
+                {waitingOn
+                  .filter((item) => filteredMatters.some((matter) => matter.id === item.matterId))
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => selectMatter(item.matterId)}
+                      className="w-full rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-gam-blue">{item.subject}</p>
+                        <span className="text-xs uppercase tracking-[0.18em] text-gam-peach">{item.age}</span>
+                      </div>
+                      <p className="mt-2 text-sm text-gam-blue/65">{matters.find((matter) => matter.id === item.matterId)?.title}</p>
+                      <p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Next: {item.next}</p>
+                    </button>
+                  ))}
+              </div>
+            </Card>
+
+          </details>
+        </>) : activeView==='directory' ? (<>
+        <section className="workspace-card desk-find" aria-label="Find matters">
+<div className="workspace-filters" data-expanded={expandedFilters}>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search client, claim or matter" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Search client, claim or matter" />
+            <button type="button" className="desk-filter-toggle" aria-expanded={expandedFilters} onClick={()=>setExpandedFilters(v=>!v)}>{expandedFilters?'Hide filters':'Filters'}{(stageFilter!=='all'||priorityFilter!=='all'||showArchived)?' •':''}</button>
             <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value as 'all' | Stage)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Stage filter"><option value="all">all stages</option><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
             <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value as 'all' | Matter['priority'])} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Priority filter"><option value="all">all priorities</option><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
             <button onClick={() => setShowArchived((current) => !current)} className={`rounded-xl px-3 py-2 text-sm font-medium transition ${showArchived ? 'bg-white text-gam-night' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70 hover:border-gam-blue/20 hover:bg-gam-sky/55'}`}>{showArchived ? 'Hide archived matters' : 'Show archived matters'}</button>
           </div>
-</Card>
-
-<SaveStatusBanner status={saveStatus} />
+</section>
 
 {showNewMatter ? (
-<Card title="New Matter Intake" subtitle="Create a real matter record in Mission Control" className="border-gam-peach/20">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+<Card title="New Matter Intake" subtitle="Enter the client and case details." className="border-gam-peach/20">
+            <fieldset disabled={savingIntake} className="workspace-new-form grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <input value={matterForm.title} onChange={(e) => setMatterForm({ ...matterForm, title: e.target.value })} placeholder="Matter title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Matter title" />
               <input value={matterForm.client} onChange={(e) => setMatterForm({ ...matterForm, client: e.target.value })} placeholder="Client name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Client name" />
               <select value={matterForm.stage} onChange={(e) => setMatterForm({ ...matterForm, stage: e.target.value as Stage })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter stage"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
@@ -499,13 +627,14 @@ export function MissionControl() {
               <input value={matterForm.adjusterPhone} onChange={(e) => setMatterForm({ ...matterForm, adjusterPhone: e.target.value })} placeholder="Adjuster phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster phone" />
               <input type="date" value={matterForm.incidentDate} onChange={(e) => setMatterForm({ ...matterForm, incidentDate: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Incident date" />
               <input type="date" value={matterForm.statute} onChange={(e) => setMatterForm({ ...matterForm, statute: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Statute date" />
-              <button onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
-            </div>
+              {unconfirmedIntake&&<p role="alert">Creation unconfirmed. Check the directory before retrying. <button type="button" onClick={()=>setUnconfirmedIntake(false)}>I checked the directory</button></p>}
+              <button disabled={savingIntake||unconfirmedIntake} onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
+            </fieldset>
           </Card>
 ) : null}
 
-{activeView === 'directory' ? (
-<Card title="All Matters" subtitle="Directory view for finding the exact file you want, then jumping straight into its workspace">
+
+<Card className="workspace-directory" title={directoryMatters.length+" listed"} subtitle={directoryMatters.filter(isOpenMatter).length+" open · "+directoryMatters.filter(m=>!isOpenMatter(m)).length+" closed or inactive"}>
             <div className="mb-4 flex flex-wrap gap-3">
               <select value={directorySort} onChange={(e) => setDirectorySort(e.target.value as DirectorySort)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Sort matters">
                 <option value="priority">sort: priority</option>
@@ -513,7 +642,7 @@ export function MissionControl() {
                 <option value="client">sort: client</option>
                 <option value="value">sort: value</option>
               </select>
-              <div className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue/70">Click any row to open that matter in Mission Control.</div>
+              <div className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue/70"><button onClick={()=>{setStageFilter('all');setPriorityFilter('all');setSearch('');setShowArchived(false);}}>Clear filters</button></div>
             </div>
             <div className="overflow-x-auto">
               <table className="min-w-full border-separate border-spacing-y-2 text-left">
@@ -533,15 +662,15 @@ export function MissionControl() {
                 <tbody>
                   {directoryMatters.map((matter) => (
                     <tr key={matter.id} onClick={() => selectMatter(matter.id)} className="cursor-pointer rounded-2xl border border-gam-blue/10 bg-white/70 transition hover:bg-gam-sky/60">
-                      <td className="px-3 py-3 text-sm font-semibold text-gam-blue"><button type="button" className="workspace-matter-link" aria-label={`Open matter ${matter.title} for ${matter.client}`} onClick={(event) => { event.stopPropagation(); selectMatter(matter.id); }}>{matter.client}</button></td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/80">{matter.title}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.stage}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.priority}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.status}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.nextAction || '—'}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{matter.sourceType || '—'}</td>
-                      <td className="px-3 py-3 text-sm text-gam-blue/75">{formatDateDisplay(matter.statute)}</td>
-                      <td className="px-3 py-3 text-sm font-semibold text-emerald-300">{matter.value}</td>
+                      <td data-label="Client" className="px-3 py-3 text-sm font-semibold text-gam-blue"><button type="button" className="workspace-matter-link" aria-label={`Open matter ${matter.title} for ${matter.client}`} onClick={(event) => { event.stopPropagation(); selectMatter(matter.id); }}>{matter.client}</button></td>
+                      <td data-label="Matter" className="px-3 py-3 text-sm text-gam-blue/80">{matter.title}</td>
+                      <td data-label="Stage" className="px-3 py-3 text-sm text-gam-blue/75">{matter.stage}</td>
+                      <td data-label="Priority" className="px-3 py-3 text-sm text-gam-blue/75">{matter.priority}</td>
+                      <td data-label="Status" className="px-3 py-3 text-sm text-gam-blue/75">{matter.status}</td>
+                      <td data-label="Next action" className="px-3 py-3 text-sm text-gam-blue/75">{matter.nextAction || '—'}</td>
+                      <td data-label="Source" className="px-3 py-3 text-sm text-gam-blue/75">{matter.sourceType || '—'}</td>
+                      <td data-label="Statute" className="px-3 py-3 text-sm text-gam-blue/75">{formatDateDisplay(matter.statute)}</td>
+                      <td data-label="Value" className="px-3 py-3 text-sm font-semibold text-emerald-300">{matter.value}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -549,19 +678,54 @@ export function MissionControl() {
               {!directoryMatters.length ? <div className="py-8 text-center text-sm text-gam-blue/55">No matters match the current filters.</div> : null}
             </div>
           </Card>
-) : (
+
+        </>) : activeView==='mission' ? (
 <div className="workspace-client-area">
 <Card title={panels.detail.title} subtitle={panels.detail.subtitle} className="workspace-client-card border-gam-peach/20">
               {selectedMatter ? <div className="space-y-5">
                 <div className="rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 id="matter-workspace-title" tabIndex={-1} className="text-xl font-semibold text-gam-blue">{selectedMatter.title}</h3><p className="mt-1 text-sm text-gam-blue/65">Client: {selectedMatter.client}</p></div><div className="flex flex-col items-end gap-2"><div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.2em] ${severityClasses(selectedMatter.priority)}`}>{selectedMatter.stage}</div><button onClick={() => updateMatter(selectedMatter.id, { archived: !selectedMatter.archived, archivedAt: selectedMatter.archived ? undefined : new Date().toISOString() })} className={`rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${selectedMatter.archived ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/15' : 'border border-gam-peach/30 bg-gam-orange/10 text-gam-peach hover:bg-gam-orange/20'}`}>{selectedMatter.archived ? 'Restore Matter' : 'Archive Matter'}</button></div></div>
-                  <ClientContactSummary contacts={selectedContacts} />
+                  <div className="workspace-matter-heading flex flex-wrap items-start justify-between gap-3"><div><h3 id="matter-workspace-title" tabIndex={-1} className="text-xl font-semibold text-gam-blue">{selectedMatter.title}</h3><p className="mt-1 text-sm text-gam-blue/65">Client: {selectedMatter.client}</p></div><div className="flex flex-col items-end gap-2"><div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.2em] ${severityClasses(selectedMatter.priority)}`}>{selectedMatter.stage}</div><button onClick={() => setConfirmAction({title:selectedMatter.archived?'Restore matter?':'Archive matter?',message:selectedMatter.client+' · '+(selectedMatter.archived?'Return this matter to the directory.':'Remove this case from the active list and hide its open tasks. Verify outstanding dates first.'),confirmLabel:selectedMatter.archived?'Restore matter':'Archive matter',action:()=>void updateMatter(selectedMatter.id,{archived:!selectedMatter.archived,archivedAt:selectedMatter.archived?undefined:new Date().toISOString()})})} className={`rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${selectedMatter.archived ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/15' : 'border border-gam-peach/30 bg-gam-orange/10 text-gam-peach hover:bg-gam-orange/20'}`}>{selectedMatter.archived ? 'Restore Matter' : 'Archive Matter'}</button></div></div>
+
+                  <div className="desk-promise"><small>Next action · {selectedMatter.owner || 'Unassigned'}</small><b>{selectedMatter.nextAction || 'Confirm the next step'}</b>
+                  {selectedMatter.blocker && <span>Waiting on {selectedMatter.blocker}</span>}</div>
+                  <nav className="workspace-matter-nav" aria-label="Matter sections">
+                    {sections.map(s=><button key={s} type="button" aria-pressed={section===s} onClick={()=>setSection(s)}>{s}{s==='Tasks'?' · '+selectedTasks.length:''}</button>)}
+                  </nav>
+                </div>
+                {section==='Overview' && <>
+                  <ClientContactSummary contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
+
                   <div className="workspace-case-snapshot mt-4">
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Crash Date</div><div className="mt-2 text-sm font-semibold text-gam-blue">{formatDateDisplay(selectedMatter.incidentDate)}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterName || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Phone</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterPhone || '—'}</div></div>
                   </div>
+
+                <div className="grid gap-3 md:grid-cols-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">
+                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Statute: <span className="text-gam-blue/75">{formatDateDisplay(selectedMatter.statute)}</span></div>
+                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Last activity: <span className="text-gam-blue/75 normal-case tracking-normal">{selectedMatter.lastActivity}</span></div>
+                </div>
+
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
+
+              {selectedMoney ? (
+                <div className="mt-5 rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
+                  <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Selected matter finance</div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-gam-blue">{selectedMatter?.title}</p>
+                      <p className="mt-1 text-sm text-gam-blue/65">{selectedMoney.status}</p>
+                    </div>
+                    <div className="text-lg font-semibold text-emerald-300">{selectedMoney.amount}</div>
+                  </div>
+                </div>
+              ) : null}
+
+                </>}
+                {section==='Details' && <>
                   <div className="workspace-case-fields mt-4">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Stage</div><select value={selectedMatter.stage} onChange={(e) => updateMatter(selectedMatter.id, { stage: e.target.value as Stage })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Priority</div><select value={selectedMatter.priority} onChange={(e) => updateMatter(selectedMatter.id, { priority: e.target.value as Matter['priority'] })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none"><option>critical</option><option>high</option><option>medium</option><option>low</option></select></label>
@@ -579,10 +743,13 @@ export function MissionControl() {
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Detail</div><input value={selectedMatter.sourceDetail ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceDetail: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Former client / Google Maps / etc." /></label>
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Campaign</div><input value={selectedMatter.campaign ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { campaign: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Campaign or content source" /></label>
                   </div>
-                </div>
 
-                <div className="workspace-case-actions">
-                  <div className="space-y-5">
+                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><div className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></div><button onClick={() => { if (selectedMatter && contactForm.name.trim()) { createContact({ matterId: selectedMatter.id, ...contactForm }); setContactForm({ name: '', role: 'client', phone: '', email: '' }); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Contact</button></div>
+
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Contacts</h4><div className="mt-3 space-y-3">{selectedContacts.map((contact) => <div key={contact.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><p className="text-sm font-semibold text-gam-blue">{contact.name}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{contact.role.replace('_', ' ')}</p>{(contact.phone || contact.email) ? <p className="mt-2 text-sm text-gam-blue/65">{contact.phone ?? contact.email}</p> : null}</div>)}</div></div>
+
+                </>}
+                {section==='Tasks' && <>
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
                     <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="workspace-task-form mt-3">
 <label className="workspace-form-field workspace-field-wide"><span>Task title</span><input disabled={taskCreationBlocked} value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Task title" /></label>
@@ -591,33 +758,50 @@ export function MissionControl() {
 <label className="workspace-form-field"><span>Due time</span><input disabled={taskCreationBlocked} type="time" value={newTaskTime} onChange={(e) => setNewTaskTime(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due time" /></label>
 <button disabled={taskCreationBlocked} onClick={submitTask} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Add</button>
 </div></div>
-                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><div className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></div><button onClick={() => { if (selectedMatter && contactForm.name.trim()) { createContact({ matterId: selectedMatter.id, ...contactForm }); setContactForm({ name: '', role: 'client', phone: '', email: '' }); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Contact</button></div>
-                  </div>
 
-                  <div className="space-y-5">
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
                     <div onKeyDown={waitingEditor.onKeyDown} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingWaitingId ? 'Edit Waiting Item' : 'Add Waiting Item'}</h4><div className="workspace-workflow-fields mt-3"><input ref={waitingEditor.subjectRef} value={waitingForm.subject} onChange={(e) => setWaitingForm({ ...waitingForm, subject: e.target.value })} placeholder="Subject" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Subject" /><input value={waitingForm.waitingOn} onChange={(e) => setWaitingForm({ ...waitingForm, waitingOn: e.target.value })} placeholder="Waiting on" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Waiting on" /><input value={waitingForm.age} onChange={(e) => setWaitingForm({ ...waitingForm, age: e.target.value })} placeholder="Age label" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Age label" /><input value={waitingForm.next} onChange={(e) => setWaitingForm({ ...waitingForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" /></div><div className="mt-3 flex gap-2"><button onClick={() => { if (selectedMatter && waitingForm.subject.trim()) { if (editingWaitingId) { updateWaitingItem(editingWaitingId, waitingForm); setEditingWaitingId(null); } else { createWaitingItem({ matterId: selectedMatter.id, ...waitingForm }); } setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' }); }}} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingWaitingId ? 'Save Waiting Item' : 'Add Waiting Item'}</button>{editingWaitingId ? <button onClick={waitingEditor.cancel} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div></div>
+
+                </>}
+                {section==='History' && <div className="workspace-activity">
+                  <MatterHistory matter={selectedMatter} onFollowUp={openCapture}/>
+              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
+                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Activity</h4>
+                <div className="mt-3 grid gap-3">
+                  <select value={activityForm.type} onChange={(e) => setActivityForm({ ...activityForm, type: e.target.value as ActivityItem['type'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Activity type">
+                    <option value="note">note</option>
+                    <option value="call">call</option>
+                    <option value="email">email</option>
+                    <option value="deadline">deadline</option>
+                    <option value="demand">demand</option>
+                    <option value="filing">filing</option>
+                    <option value="settlement">settlement</option>
+                  </select>
+                  <textarea value={activityForm.summary} onChange={(e) => setActivityForm({ ...activityForm, summary: e.target.value })} placeholder="Summary" className="min-h-24 rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Summary" />
+                </div>
+                <button
+                  onClick={() => {
+                    if (selectedMatter && activityForm.summary.trim()) {
+                      createActivity({ matterId: selectedMatter.id, ...activityForm });
+                      setActivityForm({ type: 'note', summary: '' });
+                    }
+                  }}
+                  className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
+                >
+                  Add Activity
+                </button>
+              </div>
+
                     <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Matter Note</h4><textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Matter note" className="mt-3 min-h-24 w-full rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter note" /><button onClick={() => { if (selectedMatter && noteBody.trim()) { createMatterNote({ matterId: selectedMatter.id, body: noteBody.trim() }); setNoteBody(''); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Note</button></div>
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Contacts</h4><div className="mt-3 space-y-3">{selectedContacts.map((contact) => <div key={contact.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><p className="text-sm font-semibold text-gam-blue">{contact.name}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{contact.role.replace('_', ' ')}</p>{(contact.phone || contact.email) ? <p className="mt-2 text-sm text-gam-blue/65">{contact.phone ?? contact.email}</p> : null}</div>)}</div></div>
+
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Notes</h4><div className="mt-3 space-y-3">{selectedMatter.notes.map((note) => <div key={note.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-sm text-gam-blue/80"><div className="flex items-start justify-between gap-3"><div>{note.body}</div><button onClick={() => { askConfirm('Delete note?', 'This note will be permanently removed from the selected matter.', () => void deleteMatterNote(note.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div>)}</div></div>
-                  </div>
-                </div>
-                <div className="grid gap-3 md:grid-cols-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Incident: <span className="text-gam-blue/75">{formatDateDisplay(selectedMatter.incidentDate)}</span></div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Statute: <span className="text-gam-blue/75">{formatDateDisplay(selectedMatter.statute)}</span></div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Last activity: <span className="text-gam-blue/75 normal-case tracking-normal">{selectedMatter.lastActivity}</span></div>
-                </div>
-                <div className="workspace-workflow-fields">
-                  {selectedTiming.map((item) => (
-                    <div key={item.label} className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                      <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">{item.label}</div>
-                      <div className="mt-2 text-lg font-semibold text-gam-blue">{item.display}</div>
-                    </div>
-                  ))}
-                </div>
+
+                </div>}
+                {section==='Dates & records' && <>
                 <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                   <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Milestones</h4>
-                  <h5 className="mt-4 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Intake / Demand</h5>
+
+                  <details className="workspace-section" open={selectedMatter.stage!=='Litigation'&&selectedMatter.stage!=='Resolution'}><summary>Intake, care & demand</summary>
                   <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Lead Created</div><input type="date" value={selectedMilestone?.leadCreatedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { leadCreatedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Letter of Rep Sent</div><input type="date" value={selectedMilestone?.letterOfRepSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { letterOfRepSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -634,7 +818,9 @@ export function MissionControl() {
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Demand Sent</div><input type="date" value={selectedMilestone?.demandSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { demandSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">First Offer</div><input type="date" value={selectedMilestone?.firstOfferAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { firstOfferAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                   </div>
-                  <h5 className="mt-5 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Litigation</h5>
+
+                  </details>
+                  <details className="workspace-section" open={selectedMatter.stage==='Litigation'}><summary>Litigation & deadlines</summary>
                   <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Complaint Filed</div><input type="date" value={selectedMilestone?.complaintFiledAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { complaintFiledAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Service Completed</div><input type="date" value={selectedMilestone?.serviceCompletedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { serviceCompletedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -660,7 +846,9 @@ export function MissionControl() {
                       ))}
                     </div>
                   </div>
-                  <h5 className="mt-5 text-xs uppercase tracking-[0.2em] text-gam-sky/70">Settlement / Disbursement</h5>
+
+                  </details>
+                  <details className="workspace-section" open={selectedMatter.stage==='Resolution'}><summary>Settlement & payment</summary>
                   <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Reached</div><input type="date" value={selectedMilestone?.settlementReachedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementReachedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Paperwork Received</div><input type="date" value={selectedMilestone?.settlementPaperworkReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementPaperworkReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -668,26 +856,11 @@ export function MissionControl() {
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Check Received</div><input type="date" value={selectedMilestone?.settlementCheckReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { settlementCheckReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Client Check Sent</div><input type="date" value={selectedMilestone?.clientCheckSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { clientCheckSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                   </div>
+
+                  </details>
                 </div>
-              </div> : null}
-            </Card>
-<div className="workspace-case-support">
-<Card title={panels.triage.title} subtitle={panels.triage.subtitle}>
-              {warnings.length ? <div className="mb-4 space-y-2">{warnings.slice(0, 4).map((warning, idx) => <button key={`${warning.matterId}-${idx}`} onClick={() => selectMatter(warning.matterId)} className={`w-full rounded-xl border px-3 py-2 text-left ${warning.severity === 'high' ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-orange-500/40 bg-orange-500/10 text-orange-100'}`}><div className="text-xs uppercase tracking-[0.18em]">{warning.label}</div><div className="mt-1 text-sm">{warning.detail}</div></button>)}</div> : null}
-              <div className="space-y-3">
-                {triageTasks.map((task) => {
-                  const matter = matters.find((item) => item.id === task.matterId);
-                  return (
-                    <button key={task.id} onClick={() => selectMatter(task.matterId)} className={`w-full rounded-2xl border p-4 text-left transition hover:scale-[1.01] hover:border-gam-blue/20 ${severityClasses(task.priority)} ${selectedMatterId === task.matterId ? 'ring-1 ring-gam-peach/70' : ''}`}>
-                      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold">{task.title}</p><span className="rounded-full border border-gam-blue/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-gam-blue/70">{task.priority}</span></div>
-                      <p className="mt-2 text-sm text-gam-blue/75">{matter?.title}</p>
-                      <div className="mt-3 flex items-center justify-between text-xs text-gam-blue/60"><span>Owner: {task.owner}</span><span>{formatTaskDue(task.due)}</span></div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
-<Card title={panels.today.title} subtitle={panels.today.subtitle}>
+
+<Card className="workspace-calendar" title="Case events" subtitle="Only events attached to this matter appear here.">
               <div className="space-y-4">
                 <div>
                   <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Today</div>
@@ -695,7 +868,7 @@ export function MissionControl() {
                 </div>
                 <div>
                   <div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Upcoming</div>
-                  <div className="space-y-3">{eventBuckets.upcoming.length ? eventBuckets.upcoming.slice(0, 8).map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No upcoming events.</div>}</div>
+                  <div className="space-y-3">{eventBuckets.upcoming.length ? eventBuckets.upcoming.map((item) => <div key={item.id} className="flex items-center gap-2"><button onClick={() => selectMatter(item.matterId)} className="flex flex-1 items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button><button onClick={() => { setEditingEventId(item.id); setEventForm(editEventFormValue(item)); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete event?', 'This event will be removed from Mission Control.', () => void deleteEvent(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div>) : <div className="text-sm text-gam-blue/50">No upcoming events.</div>}</div>
                 </div>
                 {eventBuckets.undated.length ? <div><div className="mb-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Undated</div><div className="space-y-3">{eventBuckets.undated.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="flex w-full items-center gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"><div className="min-w-32 text-sm font-semibold text-gam-peach">{item.time || 'No date'}</div><div className="flex-1"><p className="text-sm text-gam-blue">{item.title}</p><p className="mt-1 text-xs uppercase tracking-[0.22em] text-gam-blue/45">{item.type}</p></div></button>)}</div></div> : null}
               </div>
@@ -710,30 +883,23 @@ export function MissionControl() {
                 <div className="mt-3 flex gap-2"><button onClick={submitEvent} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingEventId ? 'Save Event' : 'Add Event'}</button>{editingEventId ? <button onClick={() => { setEditingEventId(null); setEventForm({ title: '', kind: 'Event', date: '', time: '' }); }} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div>
               </div>
             </Card>
-<Card title={panels.waiting.title} subtitle={panels.waiting.subtitle}>
-              <div className="space-y-3">
-                {waitingOn
-                  .filter((item) => filteredMatters.some((matter) => matter.id === item.matterId))
-                  .map((item) => (
-                    <button
-                      key={item.id}
-                      onClick={() => selectMatter(item.matterId)}
-                      className="w-full rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/55"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-semibold text-gam-blue">{item.subject}</p>
-                        <span className="text-xs uppercase tracking-[0.18em] text-gam-peach">{item.age}</span>
-                      </div>
-                      <p className="mt-2 text-sm text-gam-blue/65">{matters.find((matter) => matter.id === item.matterId)?.title}</p>
-                      <p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Next: {item.next}</p>
-                    </button>
+
+                <div className="workspace-workflow-fields">
+                  {selectedTiming.map((item) => (
+                    <div key={item.label} className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
+                      <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">{item.label}</div>
+                      <div className="mt-2 text-lg font-semibold text-gam-blue">{item.display}</div>
+                    </div>
                   ))}
-              </div>
-            </Card>
-<Card title={panels.money.title} subtitle={panels.money.subtitle}>
+                </div>
+
+                </>}
+                {section==='Money' && <>
+                  {attorney&&<NetComparison key={selectedMatter.id}/>}
+<Card title="Matter payments" subtitle="Track amounts, status and next steps.">
               <div className="space-y-3">
                 {money
-                  .filter((row) => filteredMatters.some((matter) => matter.id === row.matterId))
+                  .filter((row) => row.matterId === selectedMatter.id)
                   .map((row) => (
                     <div key={row.id} className="flex items-center gap-2">
                       <button
@@ -808,101 +974,37 @@ export function MissionControl() {
                 </div>
               </div>
             </Card>
-<Card title={panels.feed.title} subtitle={panels.feed.subtitle}>
-              <div className="space-y-3">
-                {selectedActivity.map((item, index) => (
-                  <div key={item.id} className="flex gap-3 rounded-2xl border border-gam-blue/10 bg-white/70 px-4 py-3">
-                    <div className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-gam-orange/15 text-xs font-semibold text-gam-peach">{index + 1}</div>
-                    <div>
-                      <p className="text-sm text-gam-blue/80">{item.summary}</p>
-                      <p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{item.type} • {item.createdAt}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
 
-              
-
-              <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Activity</h4>
-                <div className="mt-3 grid gap-3">
-                  <select value={activityForm.type} onChange={(e) => setActivityForm({ ...activityForm, type: e.target.value as ActivityItem['type'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Activity type">
-                    <option value="note">note</option>
-                    <option value="call">call</option>
-                    <option value="email">email</option>
-                    <option value="deadline">deadline</option>
-                    <option value="demand">demand</option>
-                    <option value="filing">filing</option>
-                    <option value="settlement">settlement</option>
-                  </select>
-                  <textarea value={activityForm.summary} onChange={(e) => setActivityForm({ ...activityForm, summary: e.target.value })} placeholder="Summary" className="min-h-24 rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Summary" />
-                </div>
-                <button
-                  onClick={() => {
-                    if (selectedMatter && activityForm.summary.trim()) {
-                      createActivity({ matterId: selectedMatter.id, ...activityForm });
-                      setActivityForm({ type: 'note', summary: '' });
-                    }
-                  }}
-                  className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
-                >
-                  Add Activity
-                </button>
-              </div>
-
-              {selectedMoney ? (
-                <div className="mt-5 rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Selected matter finance</div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-gam-blue">{selectedMatter?.title}</p>
-                      <p className="mt-1 text-sm text-gam-blue/65">{selectedMoney.status}</p>
-                    </div>
-                    <div className="text-lg font-semibold text-emerald-300">{selectedMoney.amount}</div>
-                  </div>
-                </div>
-              ) : null}
+                </>}
+              </div> : <p>Choose a file from Matters to begin.</p>}
             </Card>
-</div>
-</div>
-)}
-
-<section className="workspace-analytics space-y-6" aria-labelledby="workspace-analytics-title">
-<h2 id="workspace-analytics-title" className="text-xl font-semibold text-gam-blue">Metrics &amp; KPI review</h2>
-<div className="workspace-summary"><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {summaryStats.map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-gam-blue/10 bg-gam-sky/45 px-4 py-3">
-                    <div className="text-xs uppercase tracking-[0.22em] text-gam-blue/55">{stat.label}</div>
-                    <div className="mt-2 text-2xl font-semibold text-gam-blue">{stat.value}</div>
-                    <div className="mt-1 text-xs text-gam-orange">{stat.delta}</div>
-                  </div>
-                ))}
-              </div></div>
-<div className="workspace-kpis grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          {kpis.map((kpi) => (
-            <div key={kpi.label} className="rounded-2xl border border-gam-blue/10 bg-gradient-to-br from-white/95 to-gam-sky/65 p-4 shadow-glow">
-              <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">{kpi.label}</div>
-              <div className="mt-2 text-2xl font-semibold text-gam-blue">{kpi.value}</div>
-              <div className="mt-2 text-xs text-gam-blue/60">{kpi.detail}</div>
-            </div>
-          ))}
-        </div>
-<Card title="KPI Thresholds" subtitle="Adjust the thresholds used to flag risk">
-<div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Unsigned retainer days<input type="number" value={thresholds.unsignedRetainerDays} onChange={(e) => setThresholds({ ...thresholds, unsignedRetainerDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Records → demand days<input type="number" value={thresholds.recordsToDemandDays} onChange={(e) => setThresholds({ ...thresholds, recordsToDemandDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Demand without offer days<input type="number" value={thresholds.demandWithoutOfferDays} onChange={(e) => setThresholds({ ...thresholds, demandWithoutOfferDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
-            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Stale matter days<input type="number" value={thresholds.staleMatterDays} onChange={(e) => setThresholds({ ...thresholds, staleMatterDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
           </div>
+        ) : (
+          <>
+<section className="workspace-analytics space-y-6" aria-labelledby="workspace-analytics-title">
+<h2 id="workspace-analytics-title" className="text-xl font-semibold text-gam-blue">Open matters</h2>
+<div className="workspace-summary"><div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    {summaryStats.map(stat=><button key={stat.label} type="button" aria-pressed={stat.label===focusStat} onClick={()=>setFocusStat(stat.label===focusStat?'':stat.label)}>
+      <span>{stat.label}</span><b>{stat.value}</b><small>{stat.delta}</small>
+    </button>)}
+</div></div>
+{focusStat&&<Card title={focusStat} subtitle="Select a row to open the file."><div className="desk-payments">
+  {drilldown.map((row,i)=><button key={row.id+i} onClick={()=>selectMatter(row.id)}><b>{row.name} · {row.owner}</b><span>{row.action}</span><strong>{row.age}</strong></button>)}
+  {drilldown.length===0&&<p>No matching entries on open matters.</p>}</div></Card>}
+{attorney && <Readiness today={today} open={selectMatter} onTask={id=>openCapture(id)}/>}
+<Card title="Payment follow-up" subtitle="Recorded line items across unarchived matters. These are not cash receipts.">
+<div className="desk-payments">{money.filter(item=>queueIds.has(item.matterId)).map(item=>
+  <button key={item.id} onClick={()=>selectMatter(item.matterId)}><b>{matters.find(m=>m.id===item.matterId)?.client}</b><span>{item.status} · {item.next||'Check status'}</span><strong>{item.amount}</strong></button>)}
+  {!money.some(item=>queueIds.has(item.matterId))&&<p>No payment entries on unarchived matters.</p>}</div>
 </Card>
-{activeView === 'mission' ? (<div className="workspace-analytics-details">
+<div className="workspace-analytics-details">
 <Card title={panels.pipeline.title} subtitle={panels.pipeline.subtitle}>
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                 {pipeline.map((stage) => (
-                  <button key={stage.stage} onClick={() => selectMatter(stage.matterIds[0])} className="rounded-2xl border border-gam-blue/10 bg-white/[0.04] p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/60">
+                  <button key={stage.stage} onClick={()=>{setStageFilter(stage.stage);setSearch('');setPriorityFilter('all');setShowArchived(false);go('directory');}} className="rounded-2xl border border-gam-blue/10 bg-white/[0.04] p-4 text-left transition hover:border-gam-blue/20 hover:bg-gam-sky/60">
                     <div className="flex items-center justify-between"><h3 className="text-base font-semibold text-gam-blue">{stage.stage}</h3><span className="text-2xl font-semibold text-gam-sky">{stage.count}</span></div>
-                    <div className="mt-3 flex items-center gap-2 text-xs uppercase tracking-[0.18em] text-gam-blue/50"><span className="rounded-full bg-white/70 px-2 py-1">Stuck {stage.stuck}</span><span className="rounded-full bg-white/70 px-2 py-1">Stale {stage.stale}</span></div>
-                    <p className="mt-3 text-sm text-gam-blue/65">{stage.notes}</p>
+
+                    <p className="mt-1 text-sm text-gam-blue/65">{stage.stuck} with recorded blockers</p>
                   </button>
                 ))}
               </div>
@@ -929,43 +1031,30 @@ export function MissionControl() {
                     <div className="text-sm text-gam-blue/55">No source data yet.</div>
                   )}
                 </div>
-              </div>
-<div className="workspace-card">
-                <h3 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">KPI Drilldown</h3>
-                <div className="mt-3 grid gap-3">
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Intake Velocity</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[0]?.value ?? '—'} / {kpis[1]?.value ?? '—'}</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Lead to sign and retainer to sign.</div>
-                  </div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Demand Velocity</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[3]?.value ?? '—'} / {kpis[4]?.value ?? '—'}</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Records to demand and demand to offer.</div>
-                  </div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Resolution Velocity</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[5]?.value ?? '—'}</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Demand to settlement cycle time.</div>
-                  </div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Disclosure Velocity</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[6]?.value ?? '—'} / {kpis[7]?.value ?? '—'}</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Answer to Disclosure Statement and Answer to first discovery sent.</div>
-                  </div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Settlement Disbursement</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[8]?.value ?? '—'} / {kpis[9]?.value ?? '—'} / {kpis[10]?.value ?? '—'}</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Docs received to returned, check received to client check, and settlement to client check.</div>
-                  </div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">
-                    <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Risk & Drift</div>
-                    <div className="mt-2 text-lg font-semibold text-gam-blue">{kpis[11]?.value ?? '—'} stale / {kpis[13]?.value ?? '—'} risk</div>
-                    <div className="mt-1 text-xs text-gam-blue/55">Stale matters and statute risk.</div>
-                  </div>
-                </div>
-              </div>
-</div>) : null}
+
+</div></div>
+<details className="workspace-section"><summary>Cycle times and performance</summary>
+<div className="workspace-kpis grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+          {kpis.map((kpi) => (
+            <div key={kpi.label} className="rounded-2xl border border-gam-blue/10 bg-gradient-to-br from-white/95 to-gam-sky/65 p-4 shadow-glow">
+              <div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">{kpi.label}</div>
+              <div className="mt-2 text-2xl font-semibold text-gam-blue">{kpi.value}</div>
+              <div className="mt-2 text-xs text-gam-blue/60">{kpi.detail}</div>
+            </div>
+          ))}
+        </div>
+
+</details><details className="workspace-section"><summary>Review thresholds</summary>
+<Card title="KPI Thresholds" subtitle="Adjust the thresholds used to flag risk">
+<div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Unsigned retainer days<input type="number" value={thresholds.unsignedRetainerDays} onChange={(e) => setThresholds({ ...thresholds, unsignedRetainerDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Records → demand days<input type="number" value={thresholds.recordsToDemandDays} onChange={(e) => setThresholds({ ...thresholds, recordsToDemandDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Demand without offer days<input type="number" value={thresholds.demandWithoutOfferDays} onChange={(e) => setThresholds({ ...thresholds, demandWithoutOfferDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+            <label className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue">Days since logged activity<input type="number" value={thresholds.staleMatterDays} onChange={(e) => setThresholds({ ...thresholds, staleMatterDays: Number(e.target.value) || 0 })} className="mt-2 w-full border-0 bg-transparent text-gam-blue outline-none" /></label>
+          </div>
+</Card>
+
+</details>
 </section>
           </>
         )}

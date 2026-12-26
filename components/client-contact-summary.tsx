@@ -1,16 +1,21 @@
 import type { Contact } from '@/lib/types';
 
-export function ClientContactSummary({ contacts }: { contacts: readonly Contact[] }) {
+export function ClientContactSummary({ contacts, onAdd }: { contacts: readonly Contact[]; onAdd: () => void }) {
   const clients = contacts.filter((contact) => contact.role === 'client');
 
   return (
-    <section aria-labelledby="client-contact-title" className="mt-4 rounded-xl border border-gam-blue/15 bg-white p-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h4 id="client-contact-title" className="text-xs font-semibold uppercase tracking-[0.16em] text-gam-blue">Client contact</h4>
-        <a href="#matter-add-contact" className="text-xs font-medium text-gam-blue underline underline-offset-4">Add contact</a>
+    <section aria-labelledby="client-contact-title" className="workspace-contact">
+      <div>
+        <h4 id="client-contact-title">Client contact</h4>
+        <a href="#matter-add-contact" onClick={e=>{e.preventDefault();onAdd();}}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+            <path d="M5 12h14M12 5v14" />
+          </svg>
+          Add contact
+        </a>
       </div>
       {clients.length ? (
-        <ul className="mt-2 space-y-2">
+        <ul>
           {clients.map((client) => {
             const phone = client.phone?.trim();
             const email = client.email?.trim();
@@ -19,18 +24,29 @@ export function ClientContactSummary({ contacts }: { contacts: readonly Contact[
             const emailHref = email && /^[^\s@]+@[^\s@]+$/.test(email) ? `mailto:${encodeURIComponent(email).replace('%40', '@')}` : undefined;
 
             return (
-              <li key={client.id} className="min-w-0 rounded-lg bg-gam-sky/30 p-2.5 text-sm text-gam-blue">
-                {clients.length > 1 && <p className="mb-1 font-semibold">{client.name}</p>}
-                <div className="flex flex-wrap gap-x-5 gap-y-1">
-                  <div className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="mr-2 font-medium">Phone:</span>
-                    {phoneHref ? <a href={phoneHref} className="underline underline-offset-2">{phone}</a> : phone || 'Not on file'}
+              <li key={client.id}>
+                {clients.length > 1 && <p>{client.name}</p>}
+                <dl>
+                  <div>
+                    <dt>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                        <path d="M4.5 3H8l2 5-2.4 2.2a15 15 0 0 0 6.2 6.2L16 14l5 2v3.5A1.5 1.5 0 0 1 19.5 21 17.5 17.5 0 0 1 3 4.5 1.5 1.5 0 0 1 4.5 3Z" />
+                      </svg>
+                      Phone
+                    </dt>
+                    <dd>{phoneHref ? <a href={phoneHref}>{phone}</a> : phone || 'Not on file'}</dd>
                   </div>
-                  <div className="min-w-0 [overflow-wrap:anywhere]">
-                    <span className="mr-2 font-medium">Email:</span>
-                    {emailHref ? <a href={emailHref} className="underline underline-offset-2">{email}</a> : email || 'Not on file'}
+                  <div>
+                    <dt>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+                        <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+                        <path d="m3 6 9 7 9-7" />
+                      </svg>
+                      Email
+                    </dt>
+                    <dd>{emailHref ? <a href={emailHref}>{email}</a> : email || 'Not on file'}</dd>
                   </div>
-                </div>
+                </dl>
               </li>
             );
           })}

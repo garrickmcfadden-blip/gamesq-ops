@@ -73,3 +73,11 @@ test('KPIs and warnings agree and ignore unrelated, archived, undated or complet
     {matterId:'live', label:'Overdue task', detail:'Follow up', severity:'high'}
   ]);
 });
+
+test('activity metrics use dated notes and logs, separating unknown and closed matters',()=>{
+ const matters=['a','b','c','d'].map(id=>({id,notes:id==='b'?[{createdAt:'2026-12-26'}]:[],status:id==='d'?'Closed':'Active',lastActivity:'today'}));
+ const activity=[{matterId:'a',createdAt:'2026-12-12'}];
+ const metric=buildKpis(matters,[],[],'2026-12-26',activity,14).find(r=>r.label==='Activity to review');
+ assert.equal(metric.value,'1');
+ assert.match(metric.detail,/1 undated open/);
+});

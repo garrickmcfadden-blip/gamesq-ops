@@ -22,3 +22,11 @@
 The brief is displayed for Garrick. Reminders created here go to Garrick at 9 a.m. in the browser’s local time zone. These are tasks inside Mission Control. The brief sends no messages, files no claims, scores no cases and uses no AI service.
 
 The existing database permissions are unchanged. Activity labels, dates and tasks use shared tables. Keep private legal assessments out of those entries. Doug has no file review or evaluation assignment from the brief.
+
+## Find and act
+
+- **Today** shows Garrick’s brief above the shared queue. One case can have both an appointment today and a separate deadline in the future. Check both dates.
+- **Search** or **⌘ K** on Mac and **Ctrl K** on Windows opens global search. Try a phone number, contact, claim number or open task. Use **Matters** for archived records. **New task** works from any view.
+- **Case file** keeps the next step and owner above six sections. History combines logged activity, notes, tasks, milestones and events. It cannot see outside messages unless entered in the file. The Money section includes a temporary comparison of two offers for Garrick. All inputs are dollar amounts. Blank deductions leave the estimate incomplete. Leaving Money clears the comparison.
+- **Agenda** separates recorded dates and internal targets. Task completion is distinct from recording an event. Browser reminders are optional, contain counts only, and require a signed-in open tab. Reloading or signing out ends reminders. A downloaded calendar file needs to be imported and checked in your calendar. Client details are omitted. Subsequent changes will not sync.
+- **Firm review** opens the matters behind each figure. Tracked amounts reflect recorded entries on open matters. They are not a cash forecast. Garrick can inspect delays in intake, records, bills, carrier updates, demands and client payments, then create a follow-up task.

@@ -1,9 +1,12 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState } from 'react';
+import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 
 // Selects the appropriate workspace tools. Supabase policies still control data access.
+const SignOut = createContext<() => void>(()=>{});
+export const useSignOut = () => useContext(SignOut);
 const AttorneyView = createContext(false);
 export const useAttorneyView = () => useContext(AttorneyView);
 
@@ -105,44 +108,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     setViewer(null);
   }
 
-  if (loading) {
-    return <div className="flex min-h-screen items-center justify-center text-white/70">Loading Mission Control…</div>;
-  }
+  if (loading) return <div className="signin" role="status">Opening Mission Control…</div>;
 
-  if (!viewer) {
-    return (
-      <main className="flex min-h-screen items-center justify-center px-6 py-8">
-        <div className="w-full max-w-md rounded-3xl border border-white/10 bg-white/5 p-6 shadow-glow backdrop-blur">
-          <p className="text-sm uppercase tracking-[0.32em] text-gam-peach">GAMESQ, PLC</p>
-          <h1 className="mt-2 text-3xl font-semibold text-white">Mission Control Sign-In</h1>
-          <p className="mt-3 text-sm text-white/65">Use your authorized GAMESQ email to access Mission Control.</p>
-          <div className="mt-5 space-y-3">
-            <input
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="your.name@gamesqlaw.com"
-              className="w-full rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none placeholder:text-white/30"
-            />
-            <button onClick={signIn} className="w-full rounded-2xl bg-gam-orange px-4 py-3 text-sm font-semibold text-white transition hover:brightness-110">
-              Email me a sign-in link
-            </button>
-            {message ? <p className="text-sm text-white/65">{message}</p> : null}
-          </div>
-        </div>
-      </main>
-    );
-  }
+  if (!viewer) return (
+    <main className="signin">
+      <form onSubmit={e=>{e.preventDefault();void signIn();}}>
+        <div className="signin-logo"><span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority/></span>GAMESQ, PLC</div>
+        <h1>Mission Control Sign-In</h1>
+        <p>Enter your firm email to receive a sign-in link.</p>
+        <label>Work email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@gamesqlaw.com"/></label>
+        <button type="submit">Email me a sign-in link</button>
+        {message&&<p role="status">{message}</p>}
+      </form>
+    </main>
+  );
 
   return (
-    <div>
-      <div className="flex justify-end px-6 pt-4">
-        <button onClick={signOut} className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs uppercase tracking-[0.18em] text-white/70">
-          Sign out
-        </button>
-      </div>
+    <SignOut.Provider value={signOut}>
       <AttorneyView.Provider key={viewer.id} value={viewer.email?.toLowerCase() === 'garrick@gamesqlaw.com'}>
         {children}
       </AttorneyView.Provider>
-    </div>
+    </SignOut.Provider>
   );
 }

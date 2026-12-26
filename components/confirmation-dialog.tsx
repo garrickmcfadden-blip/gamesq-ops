@@ -5,11 +5,12 @@ import { useEffect, useRef } from 'react';
 interface ConfirmationDialogProps {
   title: string;
   message: string;
+  confirmLabel?:string;
   onCancel: () => void;
   onConfirm: () => void;
 }
 
-export function ConfirmationDialog({ title, message, onCancel, onConfirm }: ConfirmationDialogProps) {
+export function ConfirmationDialog({ title, message, onCancel, onConfirm, confirmLabel='Delete' }: ConfirmationDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
 
@@ -48,7 +49,7 @@ export function ConfirmationDialog({ title, message, onCancel, onConfirm }: Conf
         <p id="confirm-description" className="mt-3 text-sm text-gam-blue/65">{message}</p>
         <div className="mt-6 flex justify-end gap-3">
           <button ref={cancelRef} type="button" onClick={onCancel} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button>
-          <button type="button" onClick={onConfirm} className="rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-100">Delete</button>
+          <button type="button" onClick={onConfirm} className="rounded-xl border border-red-500/30 bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-100">{confirmLabel}</button>
         </div>
       </div>
     </dialog>

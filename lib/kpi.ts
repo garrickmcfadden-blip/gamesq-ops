@@ -1,5 +1,5 @@
 import { defaultThresholds, KPIThresholds } from './settings';
-import type { Matter, Task } from './types';
+import type { Matter, Task, ActivityItem } from './types';
 import { dayGap, localDay, taskUrgencyWeight } from './calendar-day';
 
 export interface MatterMilestone {
@@ -149,7 +149,7 @@ export function buildLitigationDeadlines(milestone?: MatterMilestone, today = lo
   ];
 }
 
-export function buildKpis(matters: Matter[], tasks: Task[], milestones: MatterMilestone[], today = localDay(new Date())!): KPIStat[] {
+export function buildKpis(matters: Matter[], tasks: Task[], milestones: MatterMilestone[], today = localDay(new Date())!, activity: ActivityItem[] = [], staleDays = defaultThresholds.staleMatterDays): KPIStat[] {
   const milestoneMap = new Map(milestones.map((m) => [m.matterId, m]));
   const leadToSign = avg(matters.map((matter) => {
     const m = milestoneMap.get(matter.id);
@@ -195,10 +195,20 @@ export function buildKpis(matters: Matter[], tasks: Task[], milestones: MatterMi
     const m = milestoneMap.get(matter.id);
     return daysBetween(m?.settlementReachedAt, m?.clientCheckSentAt);
   }));
-  const staleMatters = matters.filter((matter) => {
-    const activity = matter.lastActivity.toLowerCase();
-    return !activity.includes('today') && !activity.includes('yesterday');
-  }).length;
+  const byMatter = new Map<string,string>();
+  const log = (id:string, raw?:string) => {
+    const day = localDay(raw);
+    if(day && day <= today && day > (byMatter.get(id) || '')) byMatter.set(id,day);
+  };
+  for (const entry of activity) log(entry.matterId,entry.createdAt);
+  let staleMatters = 0, unknown = 0;
+  for (const m of matters) {
+    if(m.archived || /^(?:closed|file closed|archived|declined)$/i.test(m.status?.trim())) continue;
+    for(const note of m.notes || []) log(m.id,note.createdAt);
+    const last = byMatter.get(m.id);
+    if(!last) unknown++;
+    else if(dayGap(last,today)>=staleDays) staleMatters++;
+  }
   const overdueTasks = overdueForActiveMatters(matters, tasks, today).length;
   const statuteRisk = matters.filter((matter) => {
     const statute = localDay(matter.statute);
@@ -217,7 +227,7 @@ export function buildKpis(matters: Matter[], tasks: Task[], milestones: MatterMi
     { label: 'Settle Docs Turnaround', value: settlementPaperworkTurnaround !== null ? `${settlementPaperworkTurnaround}d` : '—', detail: 'Average days from settlement paperwork received to sent back' },
     { label: 'Check → Client Check', value: settlementCheckTurnaround !== null ? `${settlementCheckTurnaround}d` : '—', detail: 'Average days from settlement check received to client check sent' },
     { label: 'Settlement → Client Check', value: settlementToClientCheck !== null ? `${settlementToClientCheck}d` : '—', detail: 'Average days from settlement reached to client check sent' },
-    { label: 'Stale Matters', value: `${staleMatters}`, detail: 'Matters without today/yesterday activity markers' },
+    { label: 'Activity to review', value: `${staleMatters}`, detail: `Last logged activity or note ≥ ${staleDays} days ago · ${unknown} undated open files` },
     { label: 'Overdue Tasks', value: `${overdueTasks}`, detail: 'Open tasks on active matters due before today' },
     { label: 'Statute Risk', value: `${statuteRisk}`, detail: 'Matters with statute inside 90 days' },
   ];

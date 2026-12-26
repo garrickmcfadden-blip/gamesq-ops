@@ -1,0 +1,53 @@
+.net-comparison {
+  container: net / inline-size;
+  grid-column: 1 / -1;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid #dbe2ed;
+  border-radius: 12px;
+  background: #fff;
+  color: #101b3c;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.net-comparison header { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.net-comparison h3 { font-size: 18px; font-weight: 660; letter-spacing: -.02em; }
+.net-comparison header button { color: #274975; min-height: 44px; padding: 0 8px; font-weight: 570; font-size: 13px; border-radius: 6px; }
+.net-comparison header button:hover { background: #edf2f9; }
+.net-comparison > p { color: #51617b; font-size: 13px; max-width: 75ch; margin: 4px 0 12px; }
+.net-comparison .net-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  padding: 5px 0;
+  align-items: center;
+  text-align: right;
+}
+.net-pair > span { text-align: left; font-weight: 570; }
+.net-comparison .net-head { color: #425575; font-size: 13px; }
+.net-comparison .net-pair input {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #bfccdc;
+  border-radius: 7px;
+  font-size: 16px;
+  text-align: right;
+  color: inherit;
+  background: white;
+}
+.net-comparison :is(button, input):focus-visible { outline: solid 2px #195db8; outline-offset: 2px; }
+.net-comparison .net-pair input[aria-invalid="true"] { border-color: #ae271a; background: #fff7f5; }
+.net-comparison .net-error { color: #a62918; }
+.net-comparison .net-totals { margin-top: 10px; padding: 14px 0; border-top: 1px solid #dce4ed; }
+.net-comparison .net-totals strong { font-size: 16px; }
+.net-comparison .net-difference { padding: 12px 14px; background: #edf3fb; color: #1d3961; border-radius: 8px; font-weight: 580; }
+@container net (max-width: 540px) {
+  .net-comparison .net-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; font-size: 13px; }
+  .net-pair > span { grid-column: 1 / -1; }
+  .net-comparison .net-head > span { display: none; }
+  .net-comparison .net-pair input { padding-inline: 6px; }
+  .net-comparison .net-totals strong { font-size: 14px; }
+}
