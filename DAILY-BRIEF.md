@@ -10,12 +10,24 @@
 4. **Open Attorney review.** Expand a matter and read **Questions for this stage**. Look for documented changes, missing records or bills, offers, and outstanding payments. For an offer, verify current terms, any actual expiration, and what the client would keep.
 5. **Close the loop.** Review **My dated tasks**. Each row groups work by matter. Use the team queue to check undated tasks and to complete them.
 
+## First pass through the open files
+
+Garrick can open **Today → File check** before entering a large batch of updates. The badge counts files with at least one flag. A file can appear under several filters. Search by client, claim, task or task owner. Opening a case and returning to Today keeps the filter in this tab.
+
+1. **Stage** surfaces unknown stages and selected milestones that might put the file further along, including a demand, complaint, settlement or client payment. Use **Review stage** to compare with the file. An empty list cannot confirm all stages.
+2. **Conversation** separates a completed conversation from an attempt. Check History before recording the actual day. An inbound message, a carrier call or a voicemail alone leaves the conversation unconfirmed.
+3. **Task gaps** catches a missing open task or a task missing an action, team owner or usable date. A next-action note can start a draft. Review the wording, choose a person and enter the date. Use **Set due date** or **Assign owner** to repair the existing task. Review the changes before saving. Keep evaluation with Garrick and give Doug specific administrative steps.
+4. **Dates** shows missing statutes, invalid recorded dates and entered dates through the next 14 days, including past dates. Check the official calendar for active obligations, independently of this filter. A task due date and a legal deadline are separate.
+5. **Refresh tasks** and check the assignment after handoff. If a task save is unconfirmed, inspect the original task using the recovery control. An unconfirmed change warrants verification before another edit.
+
+The check uses loaded data. Save unfinished work before reloading to pick up changes to other fields. Fix facts from source records. There is no bulk write or automatic case evaluation.
+
 ## What the brief can tell you
 
 - Client conversations, attempts and carrier updates have separate dates. A general call in the feed never restarts the client clock. Correct an unconfirmed save by checking the saved activity or using the task recovery control before trying again.
 - During treatment before a demand, check carrier follow-up 14 days after the latest recorded update. If none exists, the brief uses the representation letter or signing date. When the history is missing, verify it. Decide whether any new evidence warrants an update. Only record a carrier update after it was sent.
 - A recorded first offer remains flagged until settlement or client payment is recorded. The demand follow-up interval uses the firm’s configured threshold. No offer deadline is inferred.
-- A closed matter drops out of the brief and the open-file schedule. Check the task list for outstanding work before closing any file. Today’s calendar events remain visible. **Check tasks** compares team tasks only. For changes to other records, save any drafts and refresh.
+- A closed matter drops out of the brief and the open-file schedule. Check the task list for outstanding work before closing any file. Today’s calendar events remain visible. **Refresh tasks** compares team tasks only. For changes to other records, save any drafts and refresh.
 
 ## On the first call
 
@@ -33,14 +45,20 @@ The existing database permissions are unchanged. Activity labels, dates and task
 ## Find and act
 
 - **Today** puts the shared schedule and overdue tasks first, followed by Garrick’s brief. One case can have both an appointment today and a separate deadline in the future. Check both dates.
-- **Search** or **⌘ K** on Mac and **Ctrl K** on Windows opens global search. Try a phone number, contact, claim number or open task. Use **Matters** for archived records. **New task** works from any view. Check the selected matter before saving.
+- **Search** or **⌘ K** on Mac and **Ctrl K** on Windows opens global search. Try a phone number, contact, claim number or open task. For similar names add the full crash date or claim. Check the match reason and select a row with the arrow keys or a tap when the top results tie. Use **Matters** for archived records. **New task** works from any view. Check the selected matter before saving.
 - **Case file** keeps the next step and owner above six sections. History combines logged activity, notes, tasks, milestones and events. It cannot see outside messages unless entered in the file. Use **Resume note** to return to an unfinished note for the right matter. Unsaved notes and intake drafts live in this signed-in tab. Save them before reloading, closing or signing out.
 - **Agenda** separates recorded dates and internal targets. Task completion is distinct from recording an event. Browser reminders are optional, contain counts only, and require a signed-in open tab. Reloading or signing out ends reminders. A downloaded calendar file needs to be imported and checked in your calendar. Client details are omitted. Subsequent changes will not sync.
-- **Firm review** opens the matters behind each figure. Tracked amounts reflect recorded entries on open matters. They are not a cash forecast. Garrick can inspect delays in intake, records, bills, carrier updates, demands and client payments, then create a follow-up task.
+- **Firm review** opens the matters behind each figure. Projected value and payment entries can overlap. Use a missing count to open the files behind it. A blank amount stays unknown and a recorded zero counts. Both figures are separate from collections. Garrick can inspect delays in intake, records, bills, carrier updates, demands and client payments, then create a follow-up task.
+
+## Compare fees for a period
+
+In **Firm review → Compare collected fees**, Garrick can compare two independent lists of posted firm fees. Enter a date range. Use three columns per line, with no header. For example, a fictional receipt looks like `2026-12-21 F01 500.01`. Enter a refund with its own reference and a negative amount. Use anonymous references, plain dollars and cents, and no client names, account numbers or statement files. Separate combined deposits and resolve deductions in the books first.
+
+A match requires the same case-sensitive reference and signed amount in both lists within the period. The two dates can differ. Inspect exceptions even if the column totals agree. The matched subtotal covers the supplied rows only. Verify the complete period against the underlying books and operating statement. The worksheet clears on close or leaving Firm review. It creates no transactions and connects to no bank.
 
 ## When both people are working
 
-**Today → Check tasks** compares this tab to saved tasks. Today also checks about once a minute while active and when you return. Review both versions and use **Apply updated tasks**. Mission Control reads again before applying. A new difference needs another look. A failed or paused check leaves the result unknown. The latest confirmed completion has **Undo** for 30 seconds. Verify the restored row.
+**Today → Refresh tasks** compares this tab to saved tasks. Today also checks about once a minute while active and when you return. Review both versions and use **Apply updated tasks**. Mission Control reads again before applying. A new difference needs another look. A failed or paused check leaves the result unknown. The latest confirmed completion has **Undo** for 30 seconds. Verify the restored row.
 
 For a recorded discovery response, Garrick can open **Case file → Dates & records → Move dates together** beside a specific earlier review task. Choose the new date and compare the interval, owner and time against the official calendar. Verify any independent deadline separately. Saving performs two checked writes. If interrupted, choose **Read both dates again**, inspect both results and resolve any discrepancy before relying on them. Check the external calendar separately. The tool carries forward the selected interval. It calculates no court deadlines.
 

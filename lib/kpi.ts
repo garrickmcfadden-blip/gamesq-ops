@@ -1,6 +1,7 @@
 import { defaultThresholds, KPIThresholds } from './settings';
 import type { Matter, Task, ActivityItem } from './types';
 import { dayGap, localDay, taskUrgencyWeight } from './calendar-day';
+import { openProjections, summarizeAmounts, type AmountRow } from './firm-economics';
 
 export interface MatterMilestone {
   matterId: string;
@@ -51,7 +52,9 @@ export interface LitigationDeadline {
 export interface SourceKPI {
   source: string;
   matterCount: number;
-  pipelineValue: number;
+  pipelineValue: number | null;
+  projectedCount: number;
+  projections: AmountRow[];
   avgLeadToSign: number | null;
   avgFileAge: number | null;
   avgRecordsToDemand: number | null;
@@ -270,16 +273,17 @@ export function buildWarnings(matters: Matter[], tasks: Task[], milestones: Matt
 
 export function buildSourceKpis(matters: Matter[], milestones: MatterMilestone[], today = localDay(new Date())!): SourceKPI[] {
   const milestoneMap = new Map(milestones.map((m) => [m.matterId, m]));
-  const groups = new Map<string, Matter[]>();
+  const groups = new Map<string, AmountRow[]>();
 
-  for (const matter of matters) {
-    const key = matter.sourceType?.trim() || 'Unknown';
+  for (const row of openProjections(matters)) {
+    const key = row.matter.sourceType?.trim() || '';
     const bucket = groups.get(key) ?? [];
-    bucket.push(matter);
+    bucket.push(row);
     groups.set(key, bucket);
   }
 
-  return Array.from(groups.entries()).map(([source, groupedMatters]) => {
+  return Array.from(groups.entries()).map(([source, projections]) => {
+    const groupedMatters = projections.map(row => row.matter);
     const leadToSign = avg(groupedMatters.map((matter) => {
       const m = milestoneMap.get(matter.id);
       return daysBetween(m?.leadCreatedAt, m?.retainerSignedAt);
@@ -296,18 +300,25 @@ export function buildSourceKpis(matters: Matter[], milestones: MatterMilestone[]
       const m = milestoneMap.get(matter.id);
       return daysBetween(m?.demandSentAt, m?.firstOfferAt);
     }));
-    const pipelineValue = groupedMatters.reduce((sum, matter) => sum + Number((matter.value || '$0').replace(/[$,]/g, '') || 0), 0);
+    const { total: pipelineValue, recorded: projectedCount } = summarizeAmounts(projections);
 
     return {
       source,
       matterCount: groupedMatters.length,
       pipelineValue,
+      projectedCount,
+      projections,
       avgLeadToSign: leadToSign,
       avgFileAge: fileAge,
       avgRecordsToDemand: recordsToDemand,
       avgDemandToOffer: demandToOffer,
     };
-  }).sort((a, b) => b.pipelineValue - a.pipelineValue);
+  }).sort((a, b) => {
+    if (a.pipelineValue === null || b.pipelineValue === null) {
+      return Number(a.pipelineValue === null) - Number(b.pipelineValue === null);
+    }
+    return b.pipelineValue - a.pipelineValue;
+  });
 }
 
 export function matterTiming(matter: Matter, milestone?: MatterMilestone, today = localDay(new Date())!) {

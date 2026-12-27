@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { latestInboundSinceAttempt } from '@/lib/communication-entry';
 import { useMissionControl } from '@/lib/store';
 import { dayGap, localDay } from '@/lib/calendar-day';
-import type { Contact, EventItem } from '@/lib/types';
+import { FileCheck, type CheckView } from './file-check';
+import { checkFiles } from '@/lib/file-check';
+import type { Contact, EventItem, Matter } from '@/lib/types';
 import { buildBrief, clientCallList, nextWeekdayAfter, type CallView, reminders, touchLabels, type BriefRow, type Reminder, type TouchKind } from '@/lib/daily-brief';
 
 export function useLocalDay() {
@@ -248,10 +250,13 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
   </div>;
 }
 
-export function DailyBrief({ today, open, onTask, flags, dueToday }: {
+export function DailyBrief({ today, open, onTask, flags, dueToday, checkView, setCheckView, scheduleNext }: {
   today: string;
   onTask: (id:string) => void;
-  open: (id: string, section?: 'History'|'Care'|'Tasks'|'Dates & records') => void;
+  open: (id: string, section?: 'History'|'Care'|'Tasks'|'Dates & records'|'Details', focus?:string) => void;
+  checkView: CheckView;
+  setCheckView: (view:CheckView)=>void;
+  scheduleNext: (matter:Matter)=>void;
   flags: number;
   dueToday: number;
 }) {
@@ -264,6 +269,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
   const [notice, setNotice] = useState('');
   const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,{contacts,waitingOn}),
     [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,contacts,waitingOn]);
+  const files = useMemo(()=>checkFiles(rows,tasks,milestones,today),[rows,tasks,milestones,today]);
   const callLists = useMemo(() => ({
     now: clientCallList(rows, 'now', today),
     retry: clientCallList(rows, 'retry', today),
@@ -287,11 +293,15 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
       </a>
     </div>
     <div className="brief-tabs" role="group" aria-label="Filter by follow-up">
-      {lanes.map(([id,title]) => <button key={id} type="button" aria-pressed={lane===id} onClick={() => { reset();setLane(id);setView('now');setQuery(''); }}>
+      {lanes.map(([id,title]) => <button key={id} type="button" aria-pressed={!checkView.active && lane===id} onClick={() => { setCheckView({...checkView,active:false});reset();setLane(id);setView('now');setQuery(''); }}>
         {title} <strong>{id === 'contact' ? new Set([...callLists.now, ...callLists.week]).size :
           rows.filter(r=>matches(r, id, today)).length}</strong>
       </button>)}
+      <button type="button" aria-pressed={checkView.active} onClick={()=>{reset();setCheckView({...checkView,active:true});}}>
+        File check <strong>{files.filter(file=>file.count).length} flagged</strong>
+      </button>
     </div>
+    {checkView.active ? <FileCheck files={files} view={checkView} change={setCheckView} today={today} open={open} schedule={scheduleNext}/> : <>
     {lane === 'contact' && <div className="brief-call-views" role="group" aria-label="Client call lists">
       {([['now','Follow up'],['retry','Not reached'],['week','Next 7 days']] as const).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id}
@@ -387,5 +397,6 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
         <p>First offers stay visible until settlement or payment is recorded. Verify the latest offer and any expiration independently. Dates come from saved entries. Check the official calendar for every deadline. Closed and archived matters are excluded here.</p>
       </details>
     </div>
+    </>}
   </section>;
 }

@@ -26,6 +26,10 @@ import './case-facts.css';
 import './sign-in.css';
 import './matter-intake.css';
 import './intake-next.css';
+import './desk-search.css';
+import './firm-economics.css';
+import './task-plan.css';
+import './file-check.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

@@ -133,6 +133,16 @@ async function workspace({ page, db, calls }) {
   const nav = page.locator('.workspace-navigation');
   const width = page.viewportSize().width;
   await decorative(button(page, 'Full agenda'), 'Full agenda', '→');
+  await page.getByRole('button',{name:/^File check/}).click();
+  const files=page.locator('.file-check');
+  await decorative(button(page, 'Full agenda'), 'Full agenda', '→');
+  await files.locator('.task-plan-open').first().click();
+  const help=page.locator('.task-plan-dialog p').filter({hasText:'Defaults to 9 AM'});
+  await help.scrollIntoViewIfNeeded();
+  console.log('PASS '+width+' · task planning '+(await visibleText(help)).toFixed(2));
+  await page.keyboard.press('Escape');
+  await button(files,'Log conversation').first().click();
+  await decorative(button(page, 'Full agenda'), 'Full agenda', '→');
   await button(nav, 'Matters').click();
   await button(page, 'New matter').click();
   const intake = page.locator('.matter-intake');
@@ -181,6 +191,18 @@ async function workspace({ page, db, calls }) {
   await inspectRow(count - 1, false);
   console.log('PASS ' + width + ' · ' + count + ' search rows, default and selected · ' +
     Object.entries(minimum).map(([key, ratio]) => key + ' ' + ratio.toFixed(2)).join(' · '));
+  await dialog.getByRole('combobox').fill('Reed');
+  const prompt=dialog.locator('#desk-choose');
+  await prompt.waitFor();
+  const sameName=[await visibleText(prompt)];
+  for(let i=0;i<2;i++) {
+    for (const selector of ['small','.desk-reason']) {
+      const detail=rows.nth(i).locator(selector);
+      await detail.scrollIntoViewIfNeeded();
+      sameName.push(await visibleText(detail));
+    }
+  }
+  console.log('PASS '+width+' · caller disambiguation '+Math.min(...sameName).toFixed(2));
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
   await button(page, 'New task').click();

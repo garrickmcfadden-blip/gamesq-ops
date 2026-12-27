@@ -27,7 +27,7 @@ async function rehearsal(seed, width) {
     const callback = queue(other).getByText(input.callbackTitle, { exact: true });
     const review = panel(other);
     const apply = button(review, 'Apply updated tasks');
-    const check = button(review, 'Check tasks');
+    const check = button(review, 'Refresh tasks');
     const task = db.tasks.find(t => t.id === input.callbackId);
     const before = structuredClone(db);
     const broadReads = () => calls.filter(c => c.table === 'tasks' && c.method === 'GET' &&
@@ -47,7 +47,7 @@ async function rehearsal(seed, width) {
     try {
       await button(queue(page), 'Mark done · ' + input.callbackTitle + ' for ' + input.client).click();
       await shown(panel(page).getByText(/Check paused/));
-      assert(await button(panel(page), 'Check tasks').isDisabled());
+      assert(await button(panel(page), 'Refresh tasks').isDisabled());
     } finally { release(); }
     await shown(page.getByText('Task save verified.', { exact: true }));
     assert.equal(task.status, 'done');

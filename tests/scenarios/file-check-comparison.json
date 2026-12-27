@@ -1,0 +1,642 @@
+{
+  "method": "Three independent readers in separate contexts. Cards anonymized before review. The screen comparisons use the prior deployed app as the alternative. Reference product names and URLs were withheld. The equal sign denotes a tie.",
+  "prior": "2f428ee69eefb3f8628ba678fea2b55d36aa6d22",
+  "rounds": [
+    {
+      "round": 1,
+      "testedTree": "73ac0b86eccb748f73ffec17145dda7a1d0c0443",
+      "cards": [
+        {
+          "job": 1,
+          "task": "Morning triage. In a two-person injury practice find today’s first meeting and the separate callback, identify both owners of work late by one and six days, then clear only the callback for both users.",
+          "A": "The default priorities view groups tasks overdue in the last 72 hours, tasks due today, high priority work in the next five days, events within two hours and waiting steps. See matter and urgency, open a file or complete a task. Other views show upcoming or team work.",
+          "B": "The default schedule puts timed events and tasks by client together, beside open tasks of any age with owner and late days. The next event stays visible. Expand long groups, open a file or complete one task. The other user can reload to see the saved change.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/57690406623643-Navigate-Today-Page"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 2,
+          "task": "Find a caller's case when two names differ by one letter, a related contact has the same number, and their incident dates differ. Minimize wrong opens with a keyboard or phone.",
+          "A": "Search open files and tasks by name, contact, claim, date or a pair of clues. Show why each row matched, incident date, claim, stage and status. Exact identifiers rank first. An equal top score blocks Enter until arrow selection or a tap. Notes and documents are outside search.",
+          "B": "Search across matters, contacts, notes, documents and tasks with field filters, tags and a detail preview. Use arrows or hover to inspect details before committing. More results are available by category. Tie handling for an immediate Enter is unspecified.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/9290347515291-Global-Search"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 3,
+          "task": "Prepare a personal call about a missed visit. Honor calls only after 4 PM, remember a promised question, distinguish a scheduled visit and an outstanding bill, and delegate an attendance check after no answer.",
+          "A": "A treatment timeline combines visits, appointments, costs and communications. It flags missing documents and links to sources. Optional agents use contact settings by client, timing, frequency and call or text. They confirm visits and send staff alerts about missed appointments and concerns. Automated outreach supports two languages.",
+          "B": "A call view highlights dated contact wording and promises, scheduled care and provider requests. A possible restriction suppresses dialing shortcuts. Read the source for the missed visit and make the call manually. An attempt leaves the last conversation and bill open. Set a dated staff task from the same file.",
+          "sources": [
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 4,
+          "task": "Review the active caseload before a busy week. Reconcile stage and recent milestones, verify conversations, catch files with no assigned next action or due date and spot an early missing bill or record.",
+          "A": "Filter open files by missing or conflicting stage, conversation, dates or incomplete tasks. See owner, action and date on the same task. Schedule a new one or fill missing parts in place. Check provider records separately from bills, age by first order. Relies on manual data and stage rules cover selected milestones.",
+          "B": "Filter open cases by status, age and staff. Separate recent client communication from general activity, add tasks and notes and open the case. Use treatment tracking to see provider appointments, upcoming visits, outstanding bills, missing records and supporting source links. These are separate capabilities across products.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 5,
+          "task": "Distinguish a completed client conversation, an unanswered attempt, a carrier message and an internal edit when a call was logged late. Find an outstanding promise, then record a client reply without treating it as a completed conversation.",
+          "A": "A file timeline separates reported day from entry time and shows completed conversation, attempt, carrier update and inbound client message separately. Open the source for direction, channel and promises. Enter the reply manually with party, direction and date. Unmarked parties and ambiguous same-day ordering stay uncertain.",
+          "B": "A permission-based open cases report separates case activity from last client communication and supports sorting and filtering. An outgoing case text or a note marked as client communication updates the latter automatically. Open the file to inspect details and add a note or a task from the report.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://supportcenter.casepeer.com/en/articles/9344130-how-is-the-date-in-the-client-communication-column-triggered-in-reports"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 6,
+          "task": "A response date moves by a week. Keep the existing 9 AM review seven calendar days earlier, leave the separate witness date alone, confirm both calendars, verify a reminder the day before and complete the review.",
+          "A": "Choose a timed review, preview its existing interval against a new response date, then confirm. Separate guarded writes are read back and incomplete changes flagged. Reload for the second calendar. An opt-in reminder checks the task before display and records browser confirmation. It requires an open signed-in tab. Complete the review in the agenda.",
+          "B": "Configure dependent deadlines relative to another due date or completion. Dates appear on project and subscriber calendars. Set reminder schedules, filter incomplete or completed deadlines, and record completion. Clearing a triggering date removes the dependent dates. Chains support multiple dependencies and branches. The description gives no receipt for a specific alert.",
+          "sources": [
+            "https://support.filevine.com/hc/en-us/articles/360004150372-Set-Up-Deadline-Chains",
+            "https://support.filevine.com/hc/en-us/articles/360034632492-Deadline-Chains"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 7,
+          "task": "Prepare an operations review of open-file estimates and payment follow-ups. Identify missing amounts and sources, avoid treating estimates as receipts, and establish what can be said about actual collected fees.",
+          "A": "Build reports with operating and client transactions, bills, payments, collection allocations, matter and contact attributes and eligible custom fields. Filter and group underlying data. Actual collections rely on recorded billing. Specific missing-projection repairs require configuration or navigating to the matter.",
+          "B": "Separate open projections from payment entries with exact cents, recorded counts, missing-only filters, inactive entries and source averages. Jump to each missing field. Zero is recorded. Both panels warn against inferring collections. There is no transaction ledger or recorded fee collection total.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/57057959562011-Custom-Reports-Available-Datasets"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 8,
+          "task": "On a phone, find and fix a pending task without an owner or date, under the right case. Verify the change before relying on it, then see the handoff on the team's schedule.",
+          "A": "Open the mobile tasks list or a matter. Filter by owner, status, priority or dates, open and edit task fields, update status or swipe to complete. Supports general changes and creation. The documentation does not establish how receipt failures or a conflicting edit appear.",
+          "B": "A browser list identifies files missing a task or an owner or date. Confirm the file, add just the missing information, review and save. A readback checks for a changed task or lost receipt. Check the shared schedule. Changes to an already-complete assignment are restricted.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/9289684213659-Mobile-App-Tasks",
+            "https://support.filevine.com/hc/en-us/articles/360004182271-Tasks-Page"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        }
+      ],
+      "screens": [
+        {
+          "job": "Caller on phone",
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": "Financial coverage on desktop",
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": "Morning priorities on phone",
+          "workspace": "A",
+          "choice": "A"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "testedTree": "989e41ba32e3c387d43608ea3c7ecfa49a397b0f",
+      "cards": [
+        {
+          "job": 1,
+          "task": "Morning triage. In a two-person injury practice find today’s first meeting and the separate callback, identify both owners of work late by one and six days, then clear only the callback for both users.",
+          "A": "The default schedule puts timed events and tasks by client together, beside open tasks of any age with owner and late days. The next event stays visible. Expand long groups, open a file or complete one task. The other user can reload to see the saved change.",
+          "B": "The default priorities view groups tasks overdue in the last 72 hours, tasks due today, high priority work in the next five days, events within two hours and waiting steps. See matter and urgency, open a file or complete a task. Other views show upcoming or team work.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/57690406623643-Navigate-Today-Page"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 2,
+          "task": "Find a caller's case when two names differ by one letter, a related contact has the same number, and their incident dates differ. Minimize wrong opens with a keyboard or phone.",
+          "A": "Search across matters, contacts, notes, documents and tasks with field filters, tags and a detail preview. Use arrows or hover to inspect details before committing. More results are available by category. Tie handling for an immediate Enter is unspecified.",
+          "B": "Search non-archived files and open tasks by name, contact, claim, date or a pair of clues. Show why each row matched, incident date, claim, stage and status. Exact identifiers rank first. A prompt suggests claim or full date. An equal top score blocks Enter until arrow selection or a tap. Notes and documents are outside search.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/9290347515291-Global-Search"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 3,
+          "task": "Prepare a personal call about a missed visit. Honor calls only after 4 PM, remember a promised question, distinguish a scheduled visit and an outstanding bill, and delegate an attendance check after no answer.",
+          "A": "A call view highlights dated contact wording and promises, scheduled care and provider requests. A possible restriction suppresses dialing shortcuts. Read the source for the missed visit and make the call manually. An attempt leaves the last conversation and bill open. Set a dated staff task from the same file.",
+          "B": "A treatment timeline combines visits, appointments, costs and communications. It flags missing documents and links to sources. Optional agents use contact settings by client, timing, frequency and call or text. They confirm visits and send staff alerts about missed appointments and concerns. Automated outreach supports two languages.",
+          "sources": [
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 4,
+          "task": "Review the active caseload before a busy week. Reconcile stage and recent milestones, verify conversations, catch files with no assigned next action or due date and spot an early missing bill or record.",
+          "A": "Filter open cases by status, age and staff. Separate recent client communication from general activity, add tasks and notes and open the case. Use treatment tracking to see provider appointments, upcoming visits, outstanding bills, missing records and supporting source links. These are separate capabilities across products.",
+          "B": "The lawyer filters open files by missing or conflicting stage, conversation, dates or incomplete tasks. See owner, action and date on the same task. The lawyer can schedule a dated next task or fill missing parts in place. Staff keep admin tasks only. Check provider records separately from bills, age by first order. Relies on manual data and stage rules cover selected milestones.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 5,
+          "task": "Distinguish a completed client conversation, an unanswered attempt, a carrier message and an internal edit when a call was logged late. Find an outstanding promise, then record a client reply without treating it as a completed conversation.",
+          "A": "A permission-based open cases report separates case activity from last client communication and supports sorting and filtering. An outgoing case text or a note marked as client communication updates the latter automatically. Open the file to inspect details and add a note or a task from the report.",
+          "B": "A file timeline separates reported day from entry time and shows completed conversation, attempt, carrier update and inbound client message separately. Open the source for direction, channel and promises. Enter the reply manually with party, direction and date. Unmarked parties and ambiguous same-day ordering stay uncertain.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://supportcenter.casepeer.com/en/articles/9344130-how-is-the-date-in-the-client-communication-column-triggered-in-reports"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 6,
+          "task": "A response date moves by a week. Keep the existing 9 AM review seven calendar days earlier, leave the separate witness date alone, confirm both calendars, verify a reminder the day before and complete the review.",
+          "A": "Configure dependent deadlines relative to another due date or completion. Dates appear on project and subscriber calendars. Set reminder schedules, filter incomplete or completed deadlines, and record completion. Clearing a triggering date removes the dependent dates. Chains support multiple dependencies and branches. The description gives no receipt for a specific alert.",
+          "B": "Choose a timed review, preview its existing interval against a new response date, then confirm. Separate guarded writes are read back and incomplete changes flagged. Reload for the second calendar. An opt-in reminder checks the task before display and records browser confirmation. It requires an open signed-in tab. Complete the review in the agenda.",
+          "sources": [
+            "https://support.filevine.com/hc/en-us/articles/360004150372-Set-Up-Deadline-Chains",
+            "https://support.filevine.com/hc/en-us/articles/360034632492-Deadline-Chains"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 7,
+          "task": "Prepare an operations review of open-file estimates and payment follow-ups. Identify missing amounts and sources, avoid treating estimates as receipts, and establish what can be said about actual collected fees.",
+          "A": "Separate open projections from payment entries with exact cents, recorded counts, clickable missing counts, inactive entries and source averages. Jump to each missing field. Zero is recorded. Both panels warn against inferring collections. There is no transaction ledger or recorded fee collection total.",
+          "B": "Build reports with operating and client transactions, bills, payments, collection allocations, matter and contact attributes and eligible custom fields. Filter and group underlying data. Actual collections rely on recorded billing. Specific missing-projection repairs require configuration or navigating to the matter.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/57057959562011-Custom-Reports-Available-Datasets"
+          ],
+          "workspace": "A",
+          "choice": "="
+        },
+        {
+          "job": 8,
+          "task": "On a phone, find and fix a pending task without an owner or date, under the right case. Verify the change before relying on it, then see the handoff on the team's schedule.",
+          "A": "The lawyer’s browser list identifies files missing a task or an owner or date. Confirm the file, add just the missing information, review and save. A readback checks for a changed task or lost receipt. Staff can refresh the shared schedule. Changes to an already-complete assignment are restricted.",
+          "B": "Open the mobile tasks list or a matter. Filter by owner, status, priority or dates, open and edit task fields, update status or swipe to complete. Supports general changes and creation. The documentation does not establish how receipt failures or a conflicting edit appear.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/9289684213659-Mobile-App-Tasks",
+            "https://support.filevine.com/hc/en-us/articles/360004182271-Tasks-Page"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        }
+      ],
+      "screens": [
+        {
+          "job": "Caller on phone",
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": "Financial coverage on desktop",
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": "Morning priorities on phone",
+          "workspace": "B",
+          "choice": "B"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "testedTree": "509ff185b1148a6e4acddd22da33a6b649e0345e",
+      "cards": [
+        {
+          "job": 1,
+          "task": "Morning triage. In a two-person injury practice find today’s first meeting and the separate callback, identify both owners of work late by one and six days, then clear only the callback for both users.",
+          "A": "The default priorities view groups tasks overdue in the last 72 hours, tasks due today, high priority work in the next five days, events within two hours and waiting steps. See matter and urgency, open a file or complete a task. Other views show upcoming or team work.",
+          "B": "The default schedule puts timed events and tasks by client together, beside open tasks of any age with owner and late days. The next event stays visible. Expand long groups, open a file or complete one task. The other user can reload to see the saved change.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/57690406623643-Navigate-Today-Page"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 2,
+          "task": "Find a caller's case when two names differ by one letter, a related contact has the same number, and their incident dates differ. Minimize wrong opens with a keyboard or phone.",
+          "A": "Search across matters, contacts, notes, documents and tasks with field filters, tags and a detail preview. Use arrows or hover to inspect details before committing. More results are available by category. Tie handling for an immediate Enter is unspecified.",
+          "B": "Search non-archived files and open tasks by name, contact, claim, date or a pair of clues. Show why each row matched, incident date, claim, stage and status. Exact identifiers rank first. A prompt suggests claim or full date. An equal top score blocks Enter until arrow selection or a tap. Notes and documents are outside search.",
+          "sources": [
+            "https://help.clio.com/hc/en-us/articles/9290347515291-Global-Search"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 3,
+          "task": "Prepare a personal call about a missed visit. Honor calls only after 4 PM, remember a promised question, distinguish a scheduled visit and an outstanding bill, and delegate an attendance check after no answer.",
+          "A": "A call view highlights dated contact wording and promises, scheduled care and provider requests. A possible restriction suppresses dialing shortcuts. Read the source for the missed visit and make the call manually. An attempt leaves the last conversation and bill open. Set a dated staff task from the same file.",
+          "B": "A treatment timeline combines visits, appointments, costs and communications. It flags missing documents and links to sources. Optional agents use contact settings by client, timing, frequency and call or text. They confirm visits and send staff alerts about missed appointments and concerns. Automated outreach supports two languages.",
+          "sources": [
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 4,
+          "task": "Review the active caseload before a busy week. Reconcile stage and recent milestones, verify conversations, catch files with no assigned next action or due date and spot an early missing bill or record.",
+          "A": "The lawyer filters open files by missing or conflicting stage, conversation, dates or incomplete tasks. See owner, action and date on the same task. The lawyer can schedule a dated next task or fill missing parts in place. Staff keep admin tasks only. Check provider records separately from bills, age by first order. Relies on manual data and stage rules cover selected milestones.",
+          "B": "Filter open cases by status, age and staff. Separate recent client communication from general activity, add tasks and notes and open the case. Use treatment tracking to see provider appointments, upcoming visits, outstanding bills, missing records and supporting source links. These are separate capabilities across products.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://www.evenuplaw.com/products/medical-management/"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 5,
+          "task": "Distinguish a completed client conversation, an unanswered attempt, a carrier message and an internal edit when a call was logged late. Find an outstanding promise, then record a client reply without treating it as a completed conversation.",
+          "A": "A permission-based open cases report separates case activity from last client communication and supports sorting and filtering. An outgoing case text or a note marked as client communication updates the latter automatically. Open the file to inspect details and add a note or a task from the report.",
+          "B": "A file timeline separates reported day from entry time and shows completed conversation, attempt, carrier update and inbound client message separately. Open the source for direction, channel and promises. Enter the reply manually with party, direction and date. Unmarked parties and ambiguous same-day ordering stay uncertain.",
+          "sources": [
+            "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+            "https://supportcenter.casepeer.com/en/articles/9344130-how-is-the-date-in-the-client-communication-column-triggered-in-reports"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 6,
+          "task": "A response date moves by a week. Keep the existing 9 AM review seven calendar days earlier, leave the separate witness date alone, confirm both calendars, verify a reminder the day before and complete the review.",
+          "A": "Choose a timed review, preview its existing interval against a new response date, then confirm. Separate guarded writes are read back and incomplete changes flagged. Reload for the second calendar. An opt-in reminder checks the task before display and records browser confirmation. It requires an open signed-in tab. Complete the review in the agenda.",
+          "B": "Configure dependent deadlines relative to another due date or completion. Dates appear on project and subscriber calendars. Set reminder schedules, filter incomplete or completed deadlines, and record completion. Clearing a triggering date removes the dependent dates. Chains support multiple dependencies and branches. The description gives no receipt for a specific alert.",
+          "sources": [
+            "https://support.filevine.com/hc/en-us/articles/360004150372-Set-Up-Deadline-Chains",
+            "https://support.filevine.com/hc/en-us/articles/360034632492-Deadline-Chains"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        },
+        {
+          "job": 7,
+          "task": "Prepare an operations review of open-file estimates and payment follow-ups. Identify missing amounts and sources, avoid treating estimates as receipts, and establish what can be said about actual collected fees.",
+          "A": "Reports use operating and client transactions, bills, payments, allocations and selected custom fields. Filter and group. The accounting module suggests matches from bank transactions for review, supports resolving exceptions and reconciling with statements. Collections depend on recorded billing. Reviewing gaps in projections requires report setup or opening matters.",
+          "B": "Open projections and payment follow-ups have separate coverage counts. Open missing values or sources directly at the field. For collected fees paste two independent anonymous lists of ledger receipts and deposits for a period. See net matches by reference and cents, refunds and unresolved rows even when totals agree. No accounting ledger, persistence, bank connection or automatic verification of complete extracts.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/57057959562011-Custom-Reports-Available-Datasets",
+            "https://help.clio.com/hc/en-us/articles/57052913010075-Review-Bank-Transactions"
+          ],
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": 8,
+          "task": "On a phone, find and fix a pending task without an owner or date, under the right case. Verify the change before relying on it, then see the handoff on the team's schedule.",
+          "A": "The lawyer’s browser list identifies files missing a task or an owner or date. Confirm the file, add just the missing information, review and save. A readback checks for a changed task or lost receipt. Staff can refresh the shared schedule. Changes to an already-complete assignment are restricted.",
+          "B": "Open the mobile tasks list or a matter. Filter by owner, status, priority or dates, open and edit task fields, update status or swipe to complete. Supports general changes and creation. The documentation does not establish how receipt failures or a conflicting edit appear.",
+          "sources": [
+            "https://help.clio.com/hc/en-150/articles/9289684213659-Mobile-App-Tasks",
+            "https://support.filevine.com/hc/en-us/articles/360004182271-Tasks-Page"
+          ],
+          "workspace": "A",
+          "choice": "A"
+        }
+      ],
+      "screens": [
+        {
+          "job": "Caller on phone",
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": "Financial coverage on desktop",
+          "workspace": "B",
+          "choice": "B"
+        },
+        {
+          "job": "Morning priorities on phone",
+          "workspace": "A",
+          "choice": "A"
+        }
+      ]
+    }
+  ],
+  "finalRuns": [
+    {
+      "job": "A-desktop-bottlenecks",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-communication",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 71,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-deadline",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 1,
+      "intercepted": 55,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-followUp",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-handoff",
+      "observations": 5,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 42,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-resume",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-settlement",
+      "observations": 8,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 30,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-desktop-triage",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-bottlenecks",
+      "observations": 9,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-communication",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 71,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-deadline",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 1,
+      "intercepted": 55,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-followUp",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-handoff",
+      "observations": 5,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 42,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-resume",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-settlement",
+      "observations": 8,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 30,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "A-phone-triage",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-bottlenecks",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-communication",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 71,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-deadline",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 1,
+      "intercepted": 55,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-followUp",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-handoff",
+      "observations": 5,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 42,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-resume",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-settlement",
+      "observations": 8,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 30,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-desktop-triage",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-bottlenecks",
+      "observations": 9,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-communication",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 71,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-deadline",
+      "observations": 10,
+      "maxOverflowPx": 0,
+      "receipts": 1,
+      "intercepted": 55,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-followUp",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-handoff",
+      "observations": 5,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 42,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-resume",
+      "observations": 6,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 31,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-settlement",
+      "observations": 8,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 30,
+      "errors": 0,
+      "blocked": 0
+    },
+    {
+      "job": "B-phone-triage",
+      "observations": 7,
+      "maxOverflowPx": 0,
+      "receipts": 0,
+      "intercepted": 43,
+      "errors": 0,
+      "blocked": 0
+    }
+  ]
+}

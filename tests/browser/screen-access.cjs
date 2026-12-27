@@ -47,6 +47,14 @@ async function visit(role) {
       const tabs = page.locator('.workspace-matter-nav');
       await page.locator('.daily-brief').waitFor();
       await inspect(page, 'Today');
+      await page.getByRole('button', {name:/^File check/}).click();
+      await inspect(page, 'Open file check');
+      const check = page.locator('.file-check');
+      await check.locator('.task-plan-open').first().click();
+      await inspect(page, 'Set task date', true);
+      await page.keyboard.press('Escape');
+      await check.getByRole('button',{name:'Log conversation'}).first().click();
+      await inspect(page, 'Verify conversation');
       await button(nav, 'Matters').click();
       await inspect(page, 'Matters');
       await button(page, 'New matter').click();
@@ -69,11 +77,23 @@ async function visit(role) {
         await button(nav, name).click();
         await inspect(page, name);
       }
+      await page.locator('.firm-metrics').getByRole('button', { name: /^Show .*missing .*Projected/ }).click();
+      await inspect(page,'Missing projections');
+      const fees=page.getByRole('region',{name:'Fee receipts'});
+      await fees.getByRole('button',{name:/^Compare collected fees/}).click();
+      await fees.getByLabel('Fee ledger').fill('2027-05-04 Q1 101.05');
+      await fees.getByLabel('Operating deposits').fill('2027-05-05 Q1 101.04');
+      await button(fees,'Compare receipts').click();
+      await inspect(page,'Fee exceptions');
       for (const name of ['Search workspace', 'New task']) {
         await button(page, name).click();
         const modal = page.getByRole('dialog', { name, exact: true });
         await modal.waitFor();
         await inspect(page, name, true);
+        if(name==='Search workspace'){
+          await modal.getByRole('combobox').fill('Reed');
+          await inspect(page,'Caller match',true);
+        }
         await page.keyboard.press('Escape');
         await modal.waitFor({ state: 'hidden' });
       }
@@ -125,7 +145,7 @@ function report() {
   try {
     await visit('anonymous');
     await visit('garrick');
-    assert.equal(scans.length, 30);
+    assert.equal(scans.length, 42);
   } finally {
     report();
   }

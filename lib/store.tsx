@@ -8,7 +8,7 @@ import type { ReviewPair } from './review-shift';
 import { localDay } from './calendar-day';
 import { touchLabels, touchText, isOpenMatter, type TouchKind } from './daily-brief';
 import { useAttorneyView } from '@/components/auth-gate';
-import { saveTouch, fetchAppSettings, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchTaskRecord, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
+import { saveTouch, fetchAppSettings, createContactRecord, createEventRecord, createMatterNoteRecord, createMatterRecord, createMoneyItemRecord, createTaskRecord, createWaitingItemRecord, deleteEventRecord, deleteMatterNoteRecord, deleteMoneyItemRecord, deleteTaskRecord, deleteWaitingItemRecord, fetchActivity, fetchContacts, fetchEvents, fetchMatterMilestones, fetchMatters, fetchMoneyItems, fetchTasks, fetchTaskRecord, fetchWaitingItems, updateEventRecord, updateMatterRecord, updateMoneyItemRecord, updateTaskRecord, updateTaskPlanRecord, updateWaitingItemRecord, upsertAppSetting, upsertMatterMilestoneRecord } from '@/lib/db';
 import { defaultThresholds, KPIThresholds } from '@/lib/settings';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, TaskStatus, WaitingItem } from '@/lib/types';
 import type { SaveStatus } from '@/components/save-status';
@@ -31,6 +31,7 @@ interface MissionControlContextValue {
   updateMatter: (matterId: string, updates: Partial<Matter>) => Promise<void>;
   updateMatterMilestone: (matterId: string, updates: Partial<MatterMilestone>) => Promise<void>;
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
+  saveTaskPlan: (before: Task, after: Task) => Promise<boolean>;
   createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<boolean>;
   taskSaves: TaskSaveView;
   lastCompletion?:{task:Task;before:TaskStatus};
@@ -163,17 +164,19 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
 
   useEffect(() => {
     const controller = new TaskSaves({
-      identity: async () => {
+      identity: async (attorneyOnly) => {
         const { data, error } = await supabase.auth.getSession();
         const id = data.session?.user.id;
         const project = process.env.NEXT_PUBLIC_SUPABASE_URL;
         if (error || typeof id !== 'string' || !id || !project) throw new Error('Task session unavailable.');
+        if (attorneyOnly && data.session?.user.email?.toLowerCase() !== 'garrick@gamesqlaw.com') return '';
         // Namespace only. This is not an authorization check; RLS is unchanged.
         return `mc-task-save-v1:${project}:${id}`;
       },
       storage: () => window.sessionStorage,
       create: createTaskRecord,
       update: (before, status) => updateTaskRecord(before.id, status, before),
+      plan: updateTaskPlanRecord,
       read: fetchTaskRecord,
       onTask: (saved) => {
         taskReadGeneration.current += 1;
@@ -333,6 +336,19 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         // Remember only the last verified completion, in this signed-in tab.
         setLastCompletion({task:{...task,status},before:task.status});
       }
+    },
+    saveTaskPlan: async (before, after) => {
+      const controller = taskController.current;
+      const file = matters.find(matter => matter.id === before.matterId);
+      const current = taskRows.current.find(task => task.id === before.id);
+      if (!isAttorney || !file || !isOpenMatter(file) || !current || pendingWrites || refreshIssue ||
+          !reviewMoves.available || reviewMoves.blocked(before.id) || deletingTasks.current.has(before.id) ||
+          !controller || controller.blocked(before.id)) return false;
+      try {
+        if (taskKey(current) !== taskKey(before)) return false;
+      } catch { return false; }
+      taskReadGeneration.current++;
+      return controller.plan(before, after);
     },
     createTask: async (task, source) => {
       if (!taskController.current || taskController.current.blocked()) return false;

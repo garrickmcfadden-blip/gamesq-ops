@@ -1,0 +1,68 @@
+'use strict';
+const { run } = require('./smoke.cjs');
+const { makeScenario } = require('../scenarios/seeds.cjs');
+
+async function verify(width) {
+  const { db, now } = makeScenario('A');
+  const original=structuredClone(db);
+  const ledger='2027-05-01 QA_F17 500.01\n2027-05-03 QA_F23 -20.01\n2027-05-05 QA_M99 209.01';
+  const bank='2027-05-02,QA_F17,500.01\n2027-05-04,QA_F23,-20.01\n2027-05-06,QA_X01,209.01';
+  await run(async({page,other,calls,assert})=>{
+    const firm=p=>p.locator('.workspace-navigation').getByRole('button',{name:'Firm review'}).click();
+    const panel=p=>p.getByRole('region',{name:'Fee receipts'});
+    await firm(other);
+    assert.equal(await panel(other).count(),0);
+    await firm(page);
+    const view=panel(page);
+    const open=()=>view.getByRole('button',{name:/^Compare collected fees/}).click();
+    const first=view.getByLabel('Fee ledger'),second=view.getByLabel('Operating deposits');
+    const compare=()=>view.getByRole('button',{name:'Compare receipts'}).click();
+    const status=view.getByRole('status');
+    const storage=()=>page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));
+    const noOverflow=async()=>assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+    const before=await storage();
+    const requests=calls.length;
+    await open();
+    assert.equal(await view.getByLabel('From').inputValue(),'2027-05-01');
+    await first.fill(ledger);
+    await second.fill(bank);
+    await compare();
+    assert.match(await status.innerText(),/2 to investigate/);
+    assert.deepEqual(await view.locator('dd').allInnerTexts(),['$689.01','$689.01','$480.00']);
+    assert.equal(await view.getByRole('listitem').count(),2);
+    await view.getByLabel('Include matches').check();
+    assert.equal(await view.getByRole('listitem').count(),4);
+    await noOverflow();
+    await second.fill(bank.replace('QA_X01','QA_M99').replace('209.01','209.00'));
+    assert.equal(await status.count(),0);
+    await compare();
+    assert.match(await view.innerText(),/Amount differs/);
+    await second.fill(bank+'\n2027-05-06 QA_X01 77');
+    await compare();
+    assert.match(await view.getByRole('alert').innerText(),/duplicate reference/i);
+    assert.equal(await view.locator('dd').count(),0);
+    await second.fill(bank.replace('QA_X01','QA_M99'));
+    await compare();
+    assert.match(await status.innerText(),/All supplied entries match/);
+    assert.equal(await view.locator('dd').last().innerText(),'$689.01');
+    await view.getByLabel('Through').fill('2027-05-02');
+    assert.equal(await status.count(),0);
+    await compare();
+    assert.match(await view.getByRole('alert').innerText(),/outside the selected period/);
+    await view.getByRole('button',{name:'Clear and close'}).click();
+    await open();
+    assert.equal(await first.inputValue(),'');
+    assert.equal(await second.inputValue(),'');
+    await first.fill(ledger);
+    await page.locator('.workspace-navigation').getByRole('button',{name:'Agenda'}).click();
+    await firm(page);
+    await open();
+    assert.equal(await first.inputValue(),'');
+    assert.equal(await storage(),before);
+    assert.equal(calls.length,requests);
+    assert.deepEqual(db,original);
+    await noOverflow();
+  },{db,now,team:true,context:{viewport:{width,height:840}}});
+}
+(async()=>{for (const width of [1440,390,320]) await verify(width);})()
+.catch(e=>{console.error(e);process.exitCode=1;});

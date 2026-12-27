@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { buildDeskIndex, searchDesk, searchKey } from '@/lib/desk-search';
 import { useMissionControl } from '@/lib/store';
 
 export const views = {
@@ -22,7 +23,10 @@ export function Icon({name}:{name:keyof typeof paths}) {
   return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7"><path d={paths[name]}/></svg>;
 }
 
-const normalize = (s:string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+const commands = [
+  { key: 'new' as const, label: 'New task' },
+  ...Object.entries(views).map(([key, label]) => ({ key: key as View, label })),
+].map(action => ({ ...action, reason: '', description: 'Workspace action' }));
 
 export function DeskSearch({open,go,add}:{
   open:(id:string,taskId?:string)=>void;
@@ -33,12 +37,12 @@ export function DeskSearch({open,go,add}:{
   const dialog=useRef<HTMLDialogElement>(null);
   const input=useRef<HTMLInputElement>(null);
   const [query,setQuery]=useState('');
-  const [index,setIndex]=useState(0);
+  const [selection,setSelection]=useState<string | null>();
   const [visible,setVisible]=useState(false);
 
   function launch() {
     if (document.querySelector('dialog[open]')) return;
-    setQuery('');setIndex(0);setVisible(true);
+    setQuery('');setSelection(undefined);setVisible(true);
     dialog.current?.showModal();
     input.current?.focus();
   }
@@ -52,60 +56,94 @@ export function DeskSearch({open,go,add}:{
     document.addEventListener('keydown',key);
     return ()=>document.removeEventListener('keydown',key);
   },[]);
-  const data=useMemo(()=>{
+  const data = useMemo(() => visible ? buildDeskIndex(matters, contacts, tasks) : [],
+    [matters, contacts, tasks, visible]);
+  const choices = useMemo(() => {
     if (!visible) return [];
-    const extra=new Map<string,string[]>();
-    const append=(id:string,s:string)=>{const items=extra.get(id)||[];items.push(s);extra.set(id,items);};
-    for(const c of contacts)if(c.matterId)append(c.matterId,[c.name,c.phone,c.email].join(' '));
-
-    return matters.filter(m=>!m.archived).map(m=>({
-      m, client:normalize(m.client), tokens:[m.client,m.title,m.claimNumber,m.adjusterName,m.adjusterPhone,...(extra.get(m.id)||[])].map(s=>normalize(s||''))
+    const key = searchKey(query);
+    if (query.trim() && !key) return [];
+    const matches = searchDesk(data, query);
+    const actions = commands.filter(a => searchKey(a.label).includes(key)).map(a => ({
+      ...a, score: searchKey(a.label) === key ? 95 : 0,
     }));
-  },[matters,contacts,visible]);
-  const q=normalize(query);
-  const matches=data.filter(d=>d.tokens.some(s=>s.includes(q))).sort((a,b)=>Number(b.client.startsWith(q))-Number(a.client.startsWith(q)) || a.m.client.localeCompare(b.m.client));
-  const clients = new Map(data.map(({m}) => [m.id, m.client]));
-  const matchingTasks = q ? tasks.filter(t => t.status !== 'done' && clients.has(t.matterId) &&
-    normalize(t.title).includes(q)).map(t=>({
-      label:t.title, desc:['Open task', clients.get(t.matterId), t.owner].filter(Boolean).join(' · '),
-      run:()=>open(t.matterId, t.id),
-    })) : [];
-  const actions=[{label:'New task',run:add},...Object.entries(views).map(([v,label])=>({label,run:()=>go(v as View)}))].filter(a=>normalize(a.label).includes(q));
-  const choices=[
-    ...matches.map(({m})=>({label:m.client,desc:[m.title,m.claimNumber,m.stage,m.status].filter(Boolean).join(' · '),run:()=>open(m.id)})),
-    ...matchingTasks,
-    ...actions.map(a=>({...a,desc:'Workspace action'}))
-  ];
-  if(!q)choices.unshift(...choices.splice(matches.length));
-  const choose=(i:number)=>{
-    if(!choices[i])return;
-    dialog.current?.close();
-    choices[i].run();
-  };
-  useEffect(()=>{
-    if(visible)document.getElementById('result-'+index)?.scrollIntoView({block:'nearest'});
-  },[index,visible,query]);
+    return key ? [...matches, ...actions].sort((a, b) => b.score - a.score) : [...actions, ...matches];
+  }, [data, query, visible]);
+
+  // Only a new query gets an automatic selection. A refresh can reorder the list
+  // or remove a file while the user is on a call. Never follow its old row number.
+  const tied = query.trim() !== '' && choices.length > 1 && choices[0].score === choices[1].score;
+  const index = selection === undefined ? (tied ? -1 : 0) : choices.findIndex(c => c.key === selection);
+  const active = choices[index];
+  useEffect(() => {
+    if (!visible) return;
+    if (selection === undefined) setSelection(active?.key ?? null);
+    if (active) document.getElementById('result-' + index)?.scrollIntoView({ block: 'nearest' });
+    else document.getElementById('desk-results')?.scrollTo(0, 0);
+  }, [active, index, visible, selection]);
+
+  // A phone keyboard may cover part of 100dvh. Keep the search box and the
+  // scrollable results together in the portion of the screen still visible.
+  useEffect(() => {
+    const viewport = window.visualViewport, panel = dialog.current;
+    if (!visible || !viewport || !panel) return;
+    const fit = () => {
+      panel.style.setProperty('--desk-height', viewport.height + 'px');
+      panel.style.setProperty('--desk-top', viewport.offsetTop + 'px');
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [visible]);
+
+  function choose(choice: typeof active | undefined) {
+    if (!choice || !dialog.current?.open) return;
+    dialog.current.close();
+    if ('matterId' in choice) open(choice.matterId, choice.taskId);
+    else if (choice.key === 'new') add();
+    else go(choice.key);
+  }
+  const needsChoice = !active && choices.length > 0;
   return <>
     <button type="button" className="workspace-search-trigger" onClick={launch} aria-label="Search workspace" aria-keyshortcuts="Meta+K Control+K"><Icon name="search"/><span>Search</span><kbd>⌘ K</kbd></button>
     <dialog ref={dialog} aria-label="Search workspace" className="desk-dialog desk-search" onClose={event=>{if (!event.currentTarget.open) {setVisible(false);setQuery('');}}}>
       <div className="desk-input"><Icon name="search"/>
-        <input ref={input} type="text" autoComplete="off" spellCheck={false} role="combobox" aria-expanded={visible} aria-label="Find a case or action" aria-controls="desk-results" aria-autocomplete="list" aria-activedescendant={choices[index]?'result-'+index:undefined} placeholder="Client, phone, claim or task" value={query}
-          onChange={e=>{setIndex(0);setQuery(e.target.value);}}
+        <input ref={input} type="text" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
+          enterKeyHint="go" role="combobox" aria-expanded={visible} aria-label="Find a case or action"
+          aria-controls="desk-results" aria-autocomplete="list" aria-describedby={needsChoice ? 'desk-choose' : undefined}
+          aria-activedescendant={active ? 'result-' + index : undefined} placeholder="Client, phone, claim or task" value={query}
+          onChange={e=>{setSelection(undefined);setQuery(e.target.value);}}
           onKeyDown={e=>{
-            if (e.nativeEvent.isComposing) return;
+            if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
             if(e.key==='ArrowUp'||e.key==='ArrowDown'){
-              e.preventDefault();setIndex(i=>Math.max(0,Math.min(choices.length-1,i+(e.key==='ArrowDown'?1:-1))));
-            } else if(e.key==='Enter'){e.preventDefault();choose(index);}
+              e.preventDefault();
+              const next = e.key === 'ArrowDown' ? Math.min(index + 1, choices.length - 1)
+                : index < 0 ? choices.length - 1 : Math.max(0, index - 1);
+              setSelection(choices[next]?.key ?? null);
+            } else if(e.key==='Enter'){e.preventDefault();choose(active);}
           }}/>
         <button type="button" aria-label="Close search" onClick={()=>dialog.current?.close()}><Icon name="close"/></button>
       </div>
+      {needsChoice && <p id="desk-choose" role="status">
+        {tied ? 'Multiple matches. Add a full crash date or claim, or choose a row with ↑ ↓ or a tap.'
+          : 'Results changed. Choose a row with ↑ ↓ or a tap.'}
+      </p>}
       <div role="listbox" id="desk-results" aria-label="Search results">
-        {visible && choices.map((c,i)=><div role="option" key={i} id={'result-'+i} aria-selected={index===i} onClick={()=>choose(i)}>
-          <span><b>{c.label}</b><small>{c.desc}</small></span><Icon name="arrow"/>
+        {choices.map((c,i)=><div role="option" key={c.key} id={'result-'+i} aria-selected={index===i} onClick={()=>choose(c)}>
+          <span><b><bdi>{c.label}</bdi></b><small>
+            {c.reason && <span className="desk-reason">{c.reason}</span>}
+            {c.description}
+          </small></span><Icon name="arrow"/>
         </div>)}
       </div>
-      {!choices.length&&<p role="status">No match. Check the spelling or use Matters to include archived files.</p>}
-      <footer>{choices.length} results · ↑ ↓ to move · Enter to open · Esc to close</footer>
+      {visible && !choices.length && <p role="status">No match. Check the spelling or use Matters to include archived files.</p>}
+      <footer>
+        <span aria-live="polite">{choices.length} {choices.length === 1 ? 'result' : 'results'}</span>
+        {active ? ' · ↑ ↓ to move · Enter to open' : needsChoice ? ' · ↑ ↓ to select or tap a row' : ''} · Esc to close
+      </footer>
     </dialog>
   </>;
 }

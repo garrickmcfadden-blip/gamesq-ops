@@ -2,7 +2,8 @@ import { readPages } from './read-pages';
 import { createVerified, isRecordId, matchingRow, parseMoneyAmount } from './create-verified';
 import { intakeEntry, intakeReceipt, type MatterIntake } from './intake-receipt';
 import { supabase } from '@/lib/supabase';
-import { StaleTask, taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
+import { StaleTask, taskColumns, taskKey, taskPlanPatch, verifiedTaskRows } from '@/lib/task-saves';
+import { isOpenMatter } from './open-matter';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
 
 function currency(value: number | null) {
@@ -73,7 +74,7 @@ export async function fetchContacts(): Promise<Contact[]> {
 export async function fetchTasks(): Promise<Task[]> {
   const data = await readPages((start, end) => supabase.from('tasks').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, title: row.title, owner: row.owner, due: row.due_at ?? 'No due date', priority: row.priority, status: row.status }));
+  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, title: row.title, owner: row.owner === null ? '' : row.owner, due: row.due_at ?? 'No due date', priority: row.priority, status: row.status }));
 }
 
 export async function fetchWaitingItems(): Promise<WaitingItem[]> {
@@ -164,6 +165,38 @@ export async function updateTaskRecord(taskId: string, status: Task['status'], b
   const after = await fetchTaskRecord(taskId);
   if (taskKey(after) !== taskKey(expected)) throw new Error('Task update readback did not match.');
   return after;
+}
+
+export async function updateTaskPlanRecord(before: Task, expected: Task, begin: () => Promise<void>): Promise<Task> {
+  const patch = taskPlanPatch(before, expected);
+  const [file, row] = await Promise.all([
+    supabase.from('matters').select('id,status,archived').eq('id', before.matterId),
+    supabase.from('tasks').select(taskColumns).eq('id', before.id),
+  ]);
+  const matter = file.data?.[0];
+  if (file.error || file.data?.length !== 1 || matter?.id !== before.matterId ||
+      typeof matter.status !== 'string' || !matter.status.trim() || matter.archived !== false ||
+      !isOpenMatter(matter) || row.error) throw new Error('Open file or task could not be verified.');
+  // Older rows may have a null owner. Display this like the empty string, but
+  // preserve the actual value for the conditional update.
+  const nullOwner = row.data?.length === 1 && row.data[0]?.owner === null;
+  const current = verifiedTaskRows(nullOwner ? [{ ...row.data![0], owner: '' }] : row.data, before.id);
+  if (taskKey(current) !== taskKey(before)) throw new StaleTask(current);
+
+  await begin();
+  // As with status changes, compare the title in memory only. The request
+  // never writes it and both receipts must still match the original title.
+  let request = supabase.from('tasks').update(patch).eq('id', before.id)
+    .eq('matter_id', before.matterId).eq('status', before.status).eq('priority', before.priority);
+  request = nullOwner ? request.is('owner', null) : request.eq('owner', before.owner);
+  request = before.due === 'No due date' ? request.is('due_at', null) : request.eq('due_at', before.due);
+  const { data, error } = await request.select(taskColumns);
+  if (error) throw error;
+  if (data?.length === 0) throw new StaleTask(await fetchTaskRecord(before.id));
+  verifiedTaskRows(data, before.id, expected);
+  const saved = await fetchTaskRecord(before.id);
+  if (taskKey(saved) !== taskKey(expected)) throw new Error('Task plan readback did not match.');
+  return saved;
 }
 
 export async function createTaskRecord(task: Task): Promise<Task> {
