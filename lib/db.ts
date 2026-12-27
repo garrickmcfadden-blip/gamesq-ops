@@ -1,5 +1,6 @@
 import { readPages } from './read-pages';
 import { createVerified, isRecordId, matchingRow, parseMoneyAmount } from './create-verified';
+import { intakeEntry, intakeReceipt, type MatterIntake } from './intake-receipt';
 import { supabase } from '@/lib/supabase';
 import { StaleTask, taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
@@ -178,48 +179,22 @@ export async function createTaskRecord(task: Task): Promise<Task> {
   return after;
 }
 
-export async function createMatterRecord(input: {
-  title: string;
-  client: string;
-  stage: Matter['stage'];
-  priority: Matter['priority'];
-  status: string;
-  owner: string;
-  nextAction: string;
-  blocker?: string;
-  projectedValue?: string;
-  incidentDate?: string;
-  statute?: string;
-  claimNumber?: string;
-  adjusterName?: string;
-  adjusterPhone?: string;
-}) {
-  const { data, error } = await supabase
-    .from('matters')
-    .insert({
-      title: input.title,
-      client_name: input.client,
-      stage: input.stage,
-      priority: input.priority,
-      status: input.status,
-      owner: input.owner,
-      last_activity: 'Matter created in Mission Control',
-      next_action: input.nextAction,
-      blocker: input.blocker || null,
-      projected_value: numericCurrency(input.projectedValue),
-      incident_date: input.incidentDate || null,
-      statute_date: input.statute || null,
-      claim_number: input.claimNumber || null,
-      adjuster_name: input.adjusterName || null,
-      adjuster_phone: input.adjusterPhone || null,
-      source_type: null,
-      source_detail: null,
-      campaign: null,
-    })
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
+export async function createMatterRecord(input: MatterIntake) {
+  const entry = intakeEntry(input);
+  const fields = [...Object.keys(entry), 'archived', 'created_at'].join(',');
+  try {
+    const { data, error } = await supabase.from('matters').insert(entry).select(fields);
+    const saved = !error && intakeReceipt(data, entry);
+    if (saved) return saved;
+  } catch { /* The insert may have committed before the response was lost. */ }
+
+  // A retry can hit the original primary key. Only confirm that exact draft.
+  try {
+    const { data, error } = await supabase.from('matters').select(fields).eq('id', entry.id);
+    const saved = !error && intakeReceipt(data, entry);
+    if (saved) return saved;
+  } catch { /* Keep private backend details out of the error message. */ }
+  throw new Error('The saved matter could not be verified.');
 }
 
 export async function createContactRecord(input: { id: string; matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) {

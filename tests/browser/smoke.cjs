@@ -95,7 +95,8 @@ async function run(test,options={}){
        const key=u.searchParams.get('on_conflict');
        const old=key && db[table].find(r=>r[key]===rec[key]);
        if(old)return Object.assign(old,rec);
-       const next={id:randomUUID(),created_at:clock.now||new Date().toISOString(),...rec};
+       const next={id:randomUUID(),created_at:clock.now||new Date().toISOString(),
+         ...(table==='matters'?{archived:false}:{}),...rec};
        db[table].unshift(next);return next;
       });
     }else if(method==='PATCH'){rows.forEach(r=>Object.assign(r,payload))}

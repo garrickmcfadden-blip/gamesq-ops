@@ -163,11 +163,10 @@ test('missing or conflicting identities and empty patches stop before writing', 
 });
 
 test('writes distinguish an empty payment or projection from zero and reject invalid amounts before any request', async () => {
-  const matter = { title: 'Example', client: 'Sample', stage: 'Demand', priority: 'low', status: 'Open', owner: 'Doug', nextAction: 'Check' };
+  const matter = { id: file, title: 'Example', client: 'Sample', stage: 'Demand', priority: 'low', status: 'Open', owner: 'Doug', nextAction: 'Check' };
   for (const [raw, amount] of [['', null], ['  ', null], ['$0', 0], ['0.00', 0], ['-$1,024.50', -1024.5]]) {
     const calls = stub(c => {
-      if (c.single) return { data: { ...c.body, id: file } };
-      return { data: [{ ...c.body, ...(c.table === 'matters' ? { id: file } : scoped) }] };
+      return { data: [{ ...c.body, ...(c.table === 'matters' ? { id: file, archived: false } : scoped) }] };
     });
     await db.createMatterRecord({ ...matter, projectedValue: raw });
     await db.updateMatterRecord(file, { value: raw });

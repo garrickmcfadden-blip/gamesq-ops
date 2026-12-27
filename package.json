@@ -9,7 +9,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
     "test": "node --require ./tests/register.cjs --test tests/*.test.cjs",
-    "test:browser": "node tests/browser/flows.cjs && node tests/browser/newflows.cjs && node tests/browser/desk-flows.cjs && node tests/browser/extras.cjs && node tests/browser/follow-ups.cjs && node tests/browser/care.cjs && node tests/browser/note-recovery.cjs && node tests/browser/matter-switch.cjs && node tests/browser/missing-file.cjs && node tests/browser/shift-failures.cjs && node tests/browser/stale-task.cjs && node tests/browser/edit-integrity.cjs && node tests/browser/team-refresh.cjs && node tests/browser/entry-recovery.cjs && node tests/browser/undo-completion.cjs && node tests/browser/carrier-review.cjs && node tests/browser/entry-facts.cjs",
+    "test:browser": "node tests/browser/flows.cjs && node tests/browser/newflows.cjs && node tests/browser/desk-flows.cjs && node tests/browser/extras.cjs && node tests/browser/follow-ups.cjs && node tests/browser/care.cjs && node tests/browser/note-recovery.cjs && node tests/browser/matter-switch.cjs && node tests/browser/missing-file.cjs && node tests/browser/shift-failures.cjs && node tests/browser/stale-task.cjs && node tests/browser/edit-integrity.cjs && node tests/browser/team-refresh.cjs && node tests/browser/entry-recovery.cjs && node tests/browser/undo-completion.cjs && node tests/browser/carrier-review.cjs && node tests/browser/entry-facts.cjs && node tests/browser/intake.cjs",
     "test:access": "node tests/browser/screen-access.cjs",
     "test:timing": "node tests/browser/timing-scenarios.cjs",
     "benchmark": "node tests/browser/benchmark.cjs",

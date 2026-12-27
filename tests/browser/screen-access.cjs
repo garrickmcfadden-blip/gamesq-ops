@@ -49,6 +49,14 @@ async function visit(role) {
       await inspect(page, 'Today');
       await button(nav, 'Matters').click();
       await inspect(page, 'Matters');
+      await button(page, 'New matter').click();
+      const intake = page.locator('.matter-intake');
+      await intake.waitFor();
+      await inspect(page, 'New matter');
+      await intake.getByLabel('Client name', {exact:true}).fill(db.matters[0].client_name);
+      await intake.locator('summary').click();
+      await intake.locator('.intake-matches').waitFor();
+      await inspect(page, 'Intake match');
       await button(nav, 'Case file').click();
       await page.locator('#matter-workspace-title').waitFor();
       for (const name of sections) {
@@ -117,7 +125,7 @@ function report() {
   try {
     await visit('anonymous');
     await visit('garrick');
-    assert.equal(scans.length, 26);
+    assert.equal(scans.length, 30);
   } finally {
     report();
   }

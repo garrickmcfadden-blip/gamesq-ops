@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useAutosave, useGuardedRows, useLeaveWarning } from './use-guarded-rows';
 import { useReviewMoves } from './use-review-moves';
+import type { MatterIntake } from './intake-receipt';
 import type { ReviewPair } from './review-shift';
 import { localDay } from './calendar-day';
 import { touchLabels, touchText, isOpenMatter, type TouchKind } from './daily-brief';
@@ -45,22 +46,7 @@ interface MissionControlContextValue {
   retryRefresh: ()=>Promise<void>;
   reviewMoves: ReturnType<typeof useReviewMoves>;
   recoverTaskSave: (id: string) => Promise<boolean>;
-  createMatter: (input: {
-    title: string;
-    client: string;
-    stage: Matter['stage'];
-    priority: Matter['priority'];
-    status: string;
-    owner: string;
-    nextAction: string;
-    blocker?: string;
-    projectedValue?: string;
-    incidentDate?: string;
-    statute?: string;
-    claimNumber?: string;
-    adjusterName?: string;
-    adjusterPhone?: string;
-  }) => Promise<boolean>;
+  createMatter: (input: MatterIntake) => Promise<boolean>;
   createContact: (input: { id: string; matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) => Promise<boolean>;
   createWaitingItem: (input: { id: string; matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) => Promise<boolean>;
   createActivity: (input: { matterId: string; type: ActivityItem['type']; summary: string }) => Promise<boolean>;
@@ -354,25 +340,25 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       return taskController.current.create(task, source);
     },
     createMatter: async (input) => {
-      const optimisticId = `matter-${crypto.randomUUID()}`;
-      const optimisticMatter: Matter = {
-        id: optimisticId, title: input.title, client: input.client, stage: input.stage, priority: input.priority, status: input.status,
-        owner: input.owner, lastActivity: 'Matter created in Mission Control', nextAction: input.nextAction, blocker: input.blocker,
-        claimNumber: input.claimNumber, adjusterName: input.adjusterName, adjusterPhone: input.adjusterPhone,
-        value: formatCurrency(input.projectedValue), incidentDate: input.incidentDate || '', statute: input.statute || '', sourceType: undefined, sourceDetail: undefined, campaign: undefined, archived: false, archivedAt: undefined, createdAt: new Date().toISOString(), notes: [],
-      };
       pulseStatus({ type: 'saving', message: 'Creating matter…' });
       try {
         const data = await createMatterRecord(input);
-        if(!data?.id)throw new Error('No saved matter ID');
-        const saved = { ...optimisticMatter, id:data.id, createdAt:new Date().toISOString() };
-        setMatters(current=>[saved,...current.filter(m=>m.id!==data.id)]);
-        setSelectedMatterId(current=>current||data.id);
+        if (data.id !== input.id) throw new Error('Unverified matter');
+        const { projectedValue, ...fields } = input;
+        const saved: Matter = {
+          ...fields, value: formatCurrency(projectedValue),
+          incidentDate: input.incidentDate || '', statute: input.statute || '',
+          lastActivity: 'Matter created in Mission Control', archived: false,
+          createdAt: data.created_at ?? undefined, notes: [],
+        };
+        // A refresh during recovery may already have loaded the file, including
+        // its notes. Preserve every field from that read instead of replacing it.
+        setMatters(current => current.some(m => m.id === data.id) ? current : [saved, ...current]);
+        setSelectedMatterId(current => current || data.id);
         pulseStatus({ type: 'success', message: 'Matter created.' });
         return true;
       } catch {
-        void reloadAfterFailure();
-        pulseStatus({ type: 'error', message: 'Matter creation was not confirmed.' });
+        pulseStatus({ type: 'error', message: 'Matter save unconfirmed. Return to Matters to check the intake.' });
         return false;
       }
     },

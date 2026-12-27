@@ -12,6 +12,8 @@ import { RecordsAging } from '@/components/records-aging';
 import { CaseHandoff } from '@/components/case-handoff';
 import { DraftShelf, NoteEditor, useNoteDrafts } from '@/components/note-drafts';
 import { taskCreationDue } from '@/lib/task-saves';
+import { MatterIntake } from '@/components/matter-intake';
+import { IntakeNext, useIntake } from '@/components/intake-next';
 import { MatterDirectory } from '@/components/matter-directory';
 import { MatterHeading } from '@/components/matter-heading';
 import { CareReview } from '@/components/care-review';
@@ -155,7 +157,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState, pendingWrites, dismissCompletion, lastCompletion } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState, pendingWrites, dismissCompletion, lastCompletion } = useMissionControl();
 
   const [activeView, setActiveView] = useState<View>('queue');
   const [section,setSection] = useState<Section>('Overview');
@@ -167,13 +169,11 @@ export function MissionControl() {
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const [focusStat,setFocusStat]=useState('');
   const [expandedFilters,setExpandedFilters]=useState(false);
-  const [savingIntake,setSavingIntake]=useState(false);
-  const [unconfirmedIntake,setUnconfirmedIntake]=useState(false);
+  const intake = useIntake();
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<'all' | Stage>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | Matter['priority']>('all');
   const [directorySort, setDirectorySort] = useState<DirectorySort>('priority');
-  const [showNewMatter, setShowNewMatter] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskOwner, setNewTaskOwner] = useState('Garrick');
   const [newTaskDue, setNewTaskDue] = useState('');
@@ -185,7 +185,6 @@ export function MissionControl() {
   const [queueTaskTime,setQueueTaskTime]=useState('');
   const [valueDraft,setValueDraft]=useState<string>();
   const contactSave=useEntrySave(),waitingSave=useEntrySave(),moneySave=useEntrySave();
-  const [matterForm, setMatterForm] = useState<{ title: string; client: string; stage: Stage; priority: Matter['priority']; status: string; owner: string; nextAction: string; blocker: string; projectedValue: string; incidentDate: string; statute: string; claimNumber: string; adjusterName: string; adjusterPhone: string; }>({ title: '', client: '', stage: 'Intake', priority: 'medium', status: '', owner: 'Garrick', nextAction: '', blocker: '', projectedValue: '', incidentDate: '', statute: '', claimNumber: '', adjusterName: '', adjusterPhone: '' });
   const [contactForm, setContactForm] = useState({ name: '', role: 'client' as Contact['role'], phone: '', email: '' });
   const [waitingForm, setWaitingForm] = useState({ subject: '', waitingOn: '', age: '', next: '' });
   const [activityForm, setActivityForm] = useState({ type: 'note' as ActivityItem['type'], summary: '' });
@@ -193,7 +192,6 @@ export function MissionControl() {
   const drafts = useNoteDrafts();
   const invalidAmount=parseMoneyAmount(moneyForm.amount)===undefined;
   const invalidProjection=parseMoneyAmount(valueDraft)===undefined;
-  const invalidIntake=parseMoneyAmount(matterForm.projectedValue)===undefined;
   const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: '', time: '' });
   const [savingEvent,setSavingEvent]=useState(false);
   const [eventIssue,setEventIssue]=useState('');
@@ -208,7 +206,7 @@ export function MissionControl() {
   const clearWaiting=()=>{setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});};
   const unsavedForms=!!(newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
     editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean)||valueDraft!==undefined);
-  const unsavedElsewhere=!!(queueTaskTitle||matterForm.client||matterForm.title||savingIntake||savingEvent);
+  const unsavedElsewhere=!!(queueTaskTitle||queueTaskDue||queueTaskTime||intake.dirty||savingEvent);
   useLeaveWarning(unsavedForms||unsavedElsewhere);
   const waitingEditor = useWaitingEditorCancel(editingWaitingId, () => {
     if(waitingSave.locked)return;
@@ -377,14 +375,15 @@ export function MissionControl() {
   function go(view: View) {
     dismissCompletion();
     setActiveView(view);
-    setShowNewMatter(false);
+    intake.hide();
     setCaptureNotice('');
     requestAnimationFrame(()=>{pageTitle.current?.focus({preventScroll:true});window.scrollTo(0,0);});
   }
 
   function openCapture(id?:string){
-    setCaptureMismatch(!!queueTaskTitle.trim()&&!!id&&id!==captureId);
-    if(!queueTaskTitle.trim()) {
+    const hasDraft=!!(queueTaskTitle.trim()||queueTaskDue||queueTaskTime);
+    setCaptureMismatch(hasDraft&&!!id&&id!==captureId);
+    if(!hasDraft) {
       setQueueTaskMatterId(id && openIds.has(id)?id:'');
       setQueueTaskOwner('Garrick');
       setQueueTaskDue('');setQueueTaskTime('');
@@ -406,7 +405,14 @@ export function MissionControl() {
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
       }
-      requestMatterFocus(taskId?'workspace-task-'+taskId:focus);setSection(destination);setShowNewMatter(false);
+      if (focus === 'intake-contact-phone') {
+        const client = matters.find(m => m.id === matterId)?.client;
+        const previous = matterId === selectedMatter?.id &&
+          (contactForm.name || contactForm.phone || contactForm.email || contactSave.locked || contactForm.role !== 'client');
+        if (client && !previous) setContactForm({ name: client, role: 'client', phone: '', email: '' });
+        else focus = 'matter-add-contact';
+      }
+      requestMatterFocus(taskId?'workspace-task-'+taskId:focus);setSection(destination);intake.hide();
       setSelectedMatterId(matterId);setActiveView('mission');
       if (!taskId && !focus) requestAnimationFrame(()=>window.scrollTo(0,0));
     };
@@ -447,16 +453,23 @@ export function MissionControl() {
     }
   }
 
-  async function submitMatter() {
-    if (!matterForm.title.trim() || !matterForm.client.trim()) return;
-    if (savingIntake || unconfirmedIntake || invalidIntake) return;
-    setSavingIntake(true);
-    const created = await createMatter(matterForm);
-    setSavingIntake(false);
-    if (!created) {setUnconfirmedIntake(true);return;}
-    setSearch('');setStageFilter('all');setPriorityFilter('all');
-    setMatterForm({ title: '', client: '', stage: 'Intake', priority: 'medium', status: '', owner: 'Garrick', nextAction: '', blocker: '', projectedValue: '', incidentDate: '', statute: '', claimNumber: '', adjusterName: '', adjusterPhone: '' });
-    setShowNewMatter(false);
+  function discardIntake() {
+    if (!intake.dirty) return intake.discard();
+    setConfirmAction({
+      title: 'Discard this intake?', confirmLabel: 'Discard intake',
+      message: intake.unconfirmed
+        ? 'The save may have succeeded. Discarding clears the local draft and its retry ID. Check the directory before starting again.'
+        : 'This removes the intake draft from this tab. Existing matters stay unchanged.',
+      action: intake.discard,
+    });
+  }
+
+  function scheduleIntake(matter: Matter) {
+    openCapture(matter.id);
+    if (!queueTaskTitle.trim() && !queueTaskDue && !queueTaskTime) {
+      setQueueTaskTitle(matter.nextAction.trim());
+      if (['Doug','Garrick'].includes(matter.owner)) setQueueTaskOwner(matter.owner);
+    }
   }
 
   async function submitEvent() {
@@ -533,7 +546,7 @@ export function MissionControl() {
 
         </form>
         {(captureError || taskCreationBlocked) && <p role="status">{taskSaves.busy?'Checking task…':'Save unavailable. Close to check task status before retrying.'}</p>}
-        {queueTaskTitle&&<button type="button" className="desk-clear" disabled={taskCreationBlocked} onClick={()=>{setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');setQueueTaskTime('');}}>Clear draft</button>}
+        {(queueTaskTitle||queueTaskDue||queueTaskTime)&&<button type="button" className="desk-clear" disabled={taskCreationBlocked} onClick={()=>{setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');setQueueTaskTime('');}}>Clear draft</button>}
       </dialog>
       <div id="workspace-content" className="workspace-content flex flex-col gap-6" tabIndex={-1}>
         <header className="workspace-header">
@@ -543,7 +556,9 @@ export function MissionControl() {
               <h1 tabIndex={-1} ref={pageTitle}>{views[activeView]}</h1>
             </div>
             <div className="desk-actions">
-              {activeView==='directory' && <button onClick={()=>setShowNewMatter(v=>!v)}>{showNewMatter?'Close intake':'New matter'}</button>}
+              {activeView==='directory' && <button id="intake-toggle" aria-expanded={intake.shown} onClick={intake.toggle}>
+                {intake.shown?'Hide intake':intake.unconfirmed?'Check intake':intake.saving?'Saving intake…':intake.dirty?'Resume intake':'New matter'}
+              </button>}
               <button className="desk-primary" onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
             </div>
           </div>
@@ -551,7 +566,9 @@ export function MissionControl() {
         <DraftShelf drafts={drafts} matters={matters} editing={activeView==='mission'&&section==='History'?selectedMatter?.id:undefined}
           open={id=>selectMatter(id,'History',undefined,'matter-note-editor')}/>
         {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
-        {(!lastCompletion||saveStatus.message!=='Task save verified.')&&<SaveStatusBanner status={saveStatus} />}
+        {(!lastCompletion||saveStatus.message!=='Task save verified.') &&
+          !(activeView==='directory' && intake.saved && !intake.shown && !intake.dirty && saveStatus.message==='Matter created.') &&
+          <SaveStatusBanner status={saveStatus} />}
         <SaveGuard/>
         <CompletionReceipt/>
         <ReviewNotice/>
@@ -663,6 +680,18 @@ export function MissionControl() {
 
           </details>
         </>) : activeView==='directory' ? (<>
+        {intake.shown ? (
+          <div id="directory-intake" tabIndex={-1} role="region" aria-label="Intake draft">
+            <MatterIntake value={intake.draft} change={intake.change} matters={matters}
+              open={id=>selectMatter(id)} submit={intake.submit} saving={intake.saving}
+              invalid={intake.invalid} unconfirmed={intake.unconfirmed} retry={intake.submit} discard={discardIntake} />
+          </div>
+        ) : intake.saved && !intake.dirty &&
+          <IntakeNext matter={intake.saved} open={()=>selectMatter(intake.saved?.id)}
+            addContact={()=>selectMatter(intake.saved?.id,'Details',undefined,'intake-contact-phone')}
+            follow={()=>{if(intake.saved) scheduleIntake(intake.saved);}} dismiss={intake.forget}/>
+        }
+
         <section className="workspace-card desk-find" aria-label="Find matters">
 <div className="workspace-filters" data-expanded={expandedFilters}>
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search client, claim or matter" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Search client, claim or matter" />
@@ -672,31 +701,6 @@ export function MissionControl() {
             <button onClick={() => setShowArchived((current) => !current)} className={`rounded-xl px-3 py-2 text-sm font-medium transition ${showArchived ? 'bg-white text-gam-night' : 'border border-gam-blue/10 bg-white/70 text-gam-blue/70 hover:border-gam-blue/20 hover:bg-gam-sky/55'}`}>{showArchived ? 'Hide archived matters' : 'Show archived matters'}</button>
           </div>
 </section>
-
-{showNewMatter ? (
-<Card title="New Matter Intake" subtitle="Enter the client and case details." className="border-gam-peach/20">
-            <fieldset disabled={savingIntake} className="workspace-new-form grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <input value={matterForm.title} onChange={(e) => setMatterForm({ ...matterForm, title: e.target.value })} placeholder="Matter title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Matter title" />
-              <input value={matterForm.client} onChange={(e) => setMatterForm({ ...matterForm, client: e.target.value })} placeholder="Client name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Client name" />
-              <select value={matterForm.stage} onChange={(e) => setMatterForm({ ...matterForm, stage: e.target.value as Stage })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter stage"><option>Intake</option><option>Treatment</option><option>Demand</option><option>Litigation</option><option>Resolution</option></select>
-              <select value={matterForm.priority} onChange={(e) => setMatterForm({ ...matterForm, priority: e.target.value as Matter['priority'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter priority"><option>critical</option><option>high</option><option>medium</option><option>low</option></select>
-              <input value={matterForm.owner} onChange={(e) => setMatterForm({ ...matterForm, owner: e.target.value })} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Owner" />
-              <input value={matterForm.status} onChange={(e) => setMatterForm({ ...matterForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
-              <input value={matterForm.nextAction} onChange={(e) => setMatterForm({ ...matterForm, nextAction: e.target.value })} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" />
-              <input value={matterForm.blocker} onChange={(e) => setMatterForm({ ...matterForm, blocker: e.target.value })} placeholder="Blocker" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Blocker" />
-              <input aria-invalid={invalidIntake} inputMode="decimal" value={matterForm.projectedValue} onChange={(e) => setMatterForm({ ...matterForm, projectedValue: e.target.value })} placeholder="Projected value" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Projected value" />
-              <input value={matterForm.claimNumber} onChange={(e) => setMatterForm({ ...matterForm, claimNumber: e.target.value })} placeholder="Claim number" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Claim number" />
-              <input value={matterForm.adjusterName} onChange={(e) => setMatterForm({ ...matterForm, adjusterName: e.target.value })} placeholder="Adjuster name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster name" />
-              <input value={matterForm.adjusterPhone} onChange={(e) => setMatterForm({ ...matterForm, adjusterPhone: e.target.value })} placeholder="Adjuster phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster phone" />
-              <input type="date" value={matterForm.incidentDate} onChange={(e) => setMatterForm({ ...matterForm, incidentDate: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Incident date" />
-              <input type="date" value={matterForm.statute} onChange={(e) => setMatterForm({ ...matterForm, statute: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Statute date" />
-              {unconfirmedIntake&&<p role="alert">Creation unconfirmed. Check the directory before retrying. <button type="button" onClick={()=>setUnconfirmedIntake(false)}>I checked the directory</button></p>}
-               {invalidIntake&&<p className="amount-warning" role="alert">{amountHelp}</p>}
-              <button disabled={savingIntake||unconfirmedIntake||invalidIntake} onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
-            </fieldset>
-          </Card>
-) : null}
-
 
 <Card className="workspace-directory" title={directoryMatters.length+" listed"} subtitle={directoryMatters.filter(isOpenMatter).length+" open · "+directoryMatters.filter(m=>!isOpenMatter(m)).length+" closed or inactive"}>
             <div className="mb-4 flex flex-wrap gap-3">
@@ -783,7 +787,7 @@ export function MissionControl() {
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Campaign</div><input value={selectedMatter.campaign ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { campaign: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Campaign or content source" /></label>
                   </div>
 
-                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><fieldset disabled={contactSave.locked} className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></fieldset>
+                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><fieldset disabled={contactSave.locked} className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input type="tel" id="intake-contact-phone" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></fieldset>
                       <EntryWarning entry={contactSave} clear={clearContact}/>
                       <button disabled={contactSave.busy||!contactForm.name.trim()} onClick={()=>void contactSave.submit(
                         id=>createContact({id,matterId:selectedMatter.id,...contactForm}),clearContact
