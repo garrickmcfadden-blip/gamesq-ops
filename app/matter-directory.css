@@ -1,0 +1,166 @@
+/* One destination per matter. Its next task has a separate, direct shortcut. */
+.directory-list, .directory-empty {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin-inline: calc(-1 * var(--ws-panel));
+  border-top: 1px solid var(--ws-line);
+}
+.directory-empty { text-align: center; color: var(--ws-muted); padding: 30px var(--ws-panel) 12px; }
+.directory-list {
+  margin-bottom: calc(-1 * var(--ws-panel));
+  border-radius: 0 0 13px 13px;
+  overflow: clip;
+  container: matter-list / inline-size;
+}
+.directory-list table { table-layout: fixed; min-width: 0; }
+.directory-list thead th { font-size: 12px; letter-spacing: .01em; }
+.directory-list thead th:first-child { width: 23%; }
+.directory-list thead th:nth-child(2) { width: 14%; }
+.directory-list thead .directory-statute { width: 16%; }
+.directory-list thead .directory-value { width: 17%; }
+.directory-list th[aria-sort] { color: #1b416f; }
+.directory-list th[aria-sort]::after {
+  content: '';
+  display: inline-block;
+  width: 0;
+  margin-left: 6px;
+  border-inline: 4px solid transparent;
+  border-top: 5px solid currentColor;
+  vertical-align: middle;
+}
+.directory-list th[aria-sort=ascending]::after { transform: rotate(180deg); }
+.directory-list tbody tr { cursor: pointer; }
+.directory-list tbody tr td {
+  width: auto;
+  padding-block: 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ws-ink);
+  line-height: 1.4;
+}
+.directory-list :is(th, td).directory-value {
+  text-align: end;
+  padding-inline-end: var(--ws-panel);
+  white-space: normal;
+}
+.directory-list tbody .directory-value { font-weight: 580; }
+.directory-list .directory-facts { display: none; }
+.workspace-shell .directory-list button.workspace-matter-link,
+.workspace-shell .directory-list button.directory-task {
+  display: flex;
+  align-items: flex-start;
+  min-height: 44px;
+  max-width: 100%;
+  text-decoration: none;
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  color: #163c76;
+}
+.workspace-shell .directory-list button.workspace-matter-link { flex-direction: column; justify-content: center; }
+.directory-name { font-size: 15px; font-weight: 680; letter-spacing: -.018em; color: var(--ws-ink); }
+.directory-meta {
+  display: block;
+  margin-top: 2px;
+  font-weight: 430;
+  color: var(--ws-muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.directory-list .directory-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #455473;
+  text-transform: capitalize;
+  font-weight: 580;
+}
+.directory-priority::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #7c8da7; }
+.directory-priority[data-priority=low]::before { background: none; border: 1px solid currentColor; }
+[data-open=true] .directory-priority[data-priority=critical], .directory-overdue { color: #a72123; font-weight: 650; }
+[data-open=true] .directory-priority[data-priority=high], .directory-near { color: #a0390b; font-weight: 630; }
+[data-open=true] .directory-priority[data-priority=critical]::before { background: #c22533; }
+[data-open=true] .directory-priority[data-priority=high]::before { background: #cf510f; }
+.directory-today { color: #194c84; font-weight: 650; }
+.directory-missing { color: var(--ws-muted); font-weight: 430; }
+.directory-action { display: block; font-size: 14px; font-weight: 560; }
+.directory-task { gap: 7px; }
+.directory-task svg { flex: none; margin-top: 2px; }
+.directory-task > span { min-width: 0; }
+.directory-task + .directory-meta { margin-left: 23px; }
+.directory-list button:is(:focus-visible, :hover) :is(.directory-name, .directory-action) {
+  color: #163c76;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.directory-list tr[data-open=false] :is(.directory-name, .directory-step > .directory-action) { color: #51627b; }
+
+/* Use the available content width, including when the navigation rail is present. */
+@container matter-list (max-width: 819px) {
+  .directory-list :is(table, tbody) { display: block; }
+  .directory-list thead {
+    width: 1px;
+    height: 1px;
+    position: absolute;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .directory-list :is(.directory-value, .directory-statute) { display: none; }
+  .directory-list .directory-facts { display: block; grid-area: facts; cursor: auto; }
+  .directory-list .directory-standing { grid-area: priority; }
+  .directory-list .directory-step { grid-area: step; }
+  .directory-list .directory-client { grid-area: client; }
+  .directory-list tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(96px, .55fr) minmax(0, 1.35fr);
+    grid-template-areas: "client priority step" "facts facts facts";
+    gap: 4px 14px;
+    padding: 13px var(--ws-panel) 3px;
+  }
+  .directory-list tbody tr + tr { border-top: 1px solid var(--ws-line); }
+  .directory-list tbody tr > td[class] {
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+    text-align: start;
+  }
+  .directory-list summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--ws-muted);
+    cursor: pointer;
+    list-style: none;
+  }
+  .directory-list summary::-webkit-details-marker { display: none; }
+  .directory-toggle { display: inline-flex; align-items: center; gap: 4px; color: #204878; font-weight: 600; }
+  .directory-list details[open] .directory-toggle svg { transform: rotate(180deg); }
+  .directory-list dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+    gap: 10px;
+    padding: 12px;
+    background: var(--ws-quiet);
+    border-radius: 8px;
+    margin-bottom: 12px;
+  }
+  .directory-list dt { color: var(--ws-muted); font-size: 12px; }
+  .directory-list dd { margin-top: 2px; font-weight: 560; }
+}
+
+@container matter-list (max-width: 559px) {
+  .directory-list tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(84px, 32%);
+    grid-template-areas: "client priority" "step step" "facts facts";
+    row-gap: 6px;
+  }
+  .directory-list .directory-name { font-size: 16px; }
+  .directory-list tbody tr > td.directory-standing { text-align: end; }
+  .directory-list .directory-step > :is(.directory-meta, .directory-action) { display: inline; }
+  .directory-list .directory-step > .directory-action + .directory-meta::before { content: ' · '; }
+  .directory-list .directory-task + .directory-meta { display: block; }
+}

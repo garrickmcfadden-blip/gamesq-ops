@@ -6,7 +6,7 @@ export function ClientContactSummary({ contacts, onAdd }: { contacts: readonly C
   return (
     <section aria-labelledby="client-contact-title" className="workspace-contact">
       <div>
-        <h4 id="client-contact-title">Client contact</h4>
+        <h4 id="client-contact-title" tabIndex={-1}>Client contact</h4>
         <a href="#matter-add-contact" onClick={e=>{e.preventDefault();onAdd();}}>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M5 12h14M12 5v14" />

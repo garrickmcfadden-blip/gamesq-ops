@@ -1,6 +1,9 @@
 'use client';
 
 import { taskCreationDue } from '@/lib/task-saves';
+import { MatterDirectory } from '@/components/matter-directory';
+import { MatterHeading } from '@/components/matter-heading';
+import { CareReview } from '@/components/care-review';
 import { DeskSearch, Icon, views, type View } from '@/components/desk-search';
 import { NetComparison } from '@/components/net-comparison';
 import { AgendaAlerts } from '@/components/agenda-alerts';
@@ -202,7 +205,10 @@ export function MissionControl() {
     const priorityOrder = { critical: 4, high: 3, medium: 2, low: 1 };
     return filteredMatters.slice().sort((a, b) => {
       if (directorySort === 'client') return a.client.localeCompare(b.client);
-      if (directorySort === 'value') return Number((b.value || '$0').replace(/[$,]/g, '')) - Number((a.value || '$0').replace(/[$,]/g, ''));
+      if (directorySort === 'value') {
+        const amount=(v:string) => v ? Number(v.replace(/[$,]/g, '')) : -1;
+        return amount(b.value) - amount(a.value);
+      }
       if (directorySort === 'statute') return (a.statute || '9999-12-31').localeCompare(b.statute || '9999-12-31');
       return priorityOrder[b.priority] - priorityOrder[a.priority];
     });
@@ -248,20 +254,21 @@ export function MissionControl() {
     const waitingStale = relevantWaiting.filter(item=>countWaitingAgeDays(item.age)>7).length;
     const tracked = money.filter(item=>openIds.has(item.matterId));
     const recorded = tracked.reduce((sum,item)=>sum+parseCurrencyAmount(item.amount),0);
+    const missing = tracked.filter(item=>!item.amount).length;
 
     return { urgentMatterIds,summaryStats:[
       { label: 'Active matters', value: String(activeMatters.length), delta: `${newThisWeek >= 0 ? '+' : ''}${newThisWeek} this week` },
       { label: 'Urgent items', value: String(urgentMatterIds.size), delta: `${needGarrick} need Garrick` },
       { label: 'Waiting on others', value: String(waitingCount), delta: `${waitingStale} stale > 7 days` },
 
-      { label: 'Tracked amounts', value: tracked.length ? formatCompactCurrency(recorded) : 'No entries', delta: tracked.length+' entries · open files' },
+      { label: 'Tracked amounts', value: !tracked.length ? 'No entries' : missing === tracked.length ? 'Unknown' : formatCompactCurrency(recorded), delta: missing ? missing+' missing amounts' : tracked.length+' entries · open files' },
     ]};
   }, [openMatters, openIds, money, tasks, waitingOn, today]);
 
   const drilldown = openMatters.flatMap(m=>{
     const shared={id:m.id,name:m.client,owner:m.owner||'Unassigned'};
     if(focusStat==='Waiting on others')return waitingOn.filter(w=>w.matterId===m.id).map(w=>({...shared,action:w.subject+' · '+(w.next||'Follow up'),age:w.age||'Age unknown'}));
-    if(focusStat==='Tracked amounts')return money.filter(item=>item.matterId===m.id).map(item=>({...shared,action:item.status+' · '+(item.next||'Check status'),age:item.amount}));
+    if(focusStat==='Tracked amounts')return money.filter(item=>item.matterId===m.id).map(item=>({...shared,action:item.status+' · '+(item.next||'Check status'),age:item.amount || 'Not recorded'}));
     if(!focusStat || (focusStat==='Urgent items' && !urgentMatterIds.has(m.id)))return [];
     const overdue=tasks.filter(t=>t.matterId===m.id&&t.status!=='done'&&taskUrgencyWeight(t.due,today)>=100).sort((a,b)=>a.due.localeCompare(b.due))[0];
     return [{...shared,action:overdue ? overdue.title+' · Task owner '+overdue.owner : m.nextAction||'Check next action',
@@ -360,7 +367,7 @@ export function MissionControl() {
     capture.current?.showModal();
   }
 
-  function selectMatter(matterId?:string, destination:Section = 'Overview', taskId?:string) {
+  function selectMatter(matterId?:string, destination:Section = 'Overview', taskId?:string, focus?:string) {
     if(!matterId)return;
     const change=()=>{
       if(matterId!==selectedMatter?.id) {
@@ -370,9 +377,9 @@ export function MissionControl() {
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
       }
-      requestMatterFocus(taskId);setSection(destination);setShowNewMatter(false);
+      requestMatterFocus(taskId?'workspace-task-'+taskId:focus);setSection(destination);setShowNewMatter(false);
       setSelectedMatterId(matterId);setActiveView('mission');
-      if (!taskId) requestAnimationFrame(()=>window.scrollTo(0,0));
+      if (!taskId && !focus) requestAnimationFrame(()=>window.scrollTo(0,0));
     };
     const draft=noteBody||newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
       editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean);
@@ -520,7 +527,11 @@ export function MissionControl() {
         <div hidden={activeView!=='agenda'}><AgendaAlerts today={today}/></div>
         {activeView === 'queue' ? (
           <div className="space-y-6">
-            {attorney && <DailyBrief today={today} open={selectMatter}
+            {attorney && <DailyBrief today={today} open={(id,destination)=>{
+              if(destination==='Care') {
+                selectMatter(id,'Overview',undefined,'care-review');
+              } else selectMatter(id,destination);
+            }}
               flags={queueRiskWarnings.length + queueOverdueTasks.length}
               dueToday={queueTodayTasks.length + queueTodayEvents.length} />}
 
@@ -656,39 +667,7 @@ export function MissionControl() {
               </select>
               <div className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue/70"><button onClick={()=>{setStageFilter('all');setPriorityFilter('all');setSearch('');setShowArchived(false);}}>Clear filters</button></div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="min-w-full border-separate border-spacing-y-2 text-left">
-                <thead>
-                  <tr className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">
-                    <th className="px-3 py-2">Client</th>
-                    <th className="px-3 py-2">Matter</th>
-                    <th className="px-3 py-2">Stage</th>
-                    <th className="px-3 py-2">Priority</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Next Action</th>
-                    <th className="px-3 py-2">Source</th>
-                    <th className="px-3 py-2">Statute</th>
-                    <th className="px-3 py-2">Value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {directoryMatters.map((matter) => (
-                    <tr key={matter.id} onClick={() => selectMatter(matter.id)} className="cursor-pointer rounded-2xl border border-gam-blue/10 bg-white/70 transition hover:bg-gam-sky/60">
-                      <td data-label="Client" className="px-3 py-3 text-sm font-semibold text-gam-blue"><button type="button" className="workspace-matter-link" aria-label={`Open matter ${matter.title} for ${matter.client}`} onClick={(event) => { event.stopPropagation(); selectMatter(matter.id); }}>{matter.client}</button></td>
-                      <td data-label="Matter" className="px-3 py-3 text-sm text-gam-blue/80">{matter.title}</td>
-                      <td data-label="Stage" className="px-3 py-3 text-sm text-gam-blue/75">{matter.stage}</td>
-                      <td data-label="Priority" className="px-3 py-3 text-sm text-gam-blue/75">{matter.priority}</td>
-                      <td data-label="Status" className="px-3 py-3 text-sm text-gam-blue/75">{matter.status}</td>
-                      <td data-label="Next action" className="px-3 py-3 text-sm text-gam-blue/75">{matter.nextAction || '—'}</td>
-                      <td data-label="Source" className="px-3 py-3 text-sm text-gam-blue/75">{matter.sourceType || '—'}</td>
-                      <td data-label="Statute" className="px-3 py-3 text-sm text-gam-blue/75">{formatDateDisplay(matter.statute)}</td>
-                      <td data-label="Value" className="px-3 py-3 text-sm font-semibold text-emerald-300">{matter.value}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!directoryMatters.length ? <div className="py-8 text-center text-sm text-gam-blue/55">No matters match the current filters.</div> : null}
-            </div>
+            <MatterDirectory matters={directoryMatters} tasks={tasks} today={today} sort={directorySort} onOpen={selectMatter} />
           </Card>
 
         </>) : activeView==='mission' ? (
@@ -696,10 +675,10 @@ export function MissionControl() {
 <Card title={panels.detail.title} subtitle={panels.detail.subtitle} className="workspace-client-card border-gam-peach/20">
               {selectedMatter ? <div className="space-y-5">
                 <div className="rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <div className="workspace-matter-heading flex flex-wrap items-start justify-between gap-3"><div><h3 id="matter-workspace-title" tabIndex={-1} className="text-xl font-semibold text-gam-blue">{selectedMatter.title}</h3><p className="mt-1 text-sm text-gam-blue/65">Client: {selectedMatter.client}</p></div><div className="flex flex-col items-end gap-2"><div className={`rounded-full border px-3 py-1 text-xs uppercase tracking-[0.2em] ${severityClasses(selectedMatter.priority)}`}>{selectedMatter.stage}</div><button onClick={() => setConfirmAction({title:selectedMatter.archived?'Restore matter?':'Archive matter?',message:selectedMatter.client+' · '+(selectedMatter.archived?'Return this matter to the directory.':'Remove this case from the active list and hide its open tasks. Verify outstanding dates first.'),confirmLabel:selectedMatter.archived?'Restore matter':'Archive matter',action:()=>void updateMatter(selectedMatter.id,{archived:!selectedMatter.archived,archivedAt:selectedMatter.archived?undefined:new Date().toISOString()})})} className={`rounded-xl px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] transition ${selectedMatter.archived ? 'border border-emerald-400/30 bg-emerald-400/10 text-emerald-200 hover:bg-emerald-400/15' : 'border border-gam-peach/30 bg-gam-orange/10 text-gam-peach hover:bg-gam-orange/20'}`}>{selectedMatter.archived ? 'Restore Matter' : 'Archive Matter'}</button></div></div>
-
-                  <div className="desk-promise"><small>Next action · {selectedMatter.owner || 'Unassigned'}</small><b>{selectedMatter.nextAction || 'Confirm the next step'}</b>
-                  {selectedMatter.blocker && <span>Waiting on {selectedMatter.blocker}</span>}</div>
+                  <MatterHeading key={selectedMatter.id} matter={selectedMatter} tasks={selectedTasks} today={today}
+                    contact={()=>selectMatter(selectedMatter.id,'Overview',undefined,'client-contact-title')}
+                    openTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
+                    archive={() => setConfirmAction({title:selectedMatter.archived?'Restore matter?':'Archive matter?',message:selectedMatter.client+' · '+(selectedMatter.archived?'Return this matter to the directory.':'Remove this case from the active list and hide its open tasks. Verify outstanding dates first.'),confirmLabel:selectedMatter.archived?'Restore matter':'Archive matter',action:()=>void updateMatter(selectedMatter.id,{archived:!selectedMatter.archived,archivedAt:selectedMatter.archived?undefined:new Date().toISOString()})})} />
                   <nav className="workspace-matter-nav" aria-label="Matter sections">
                     {sections.map(s=><button key={s} type="button" aria-pressed={section===s} onClick={()=>setSection(s)}>{s}{s==='Tasks'?' · '+selectedTasks.length:''}</button>)}
                   </nav>
@@ -707,6 +686,7 @@ export function MissionControl() {
                 {section==='Overview' && <>
                   <ClientContactSummary contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
 
+                  {attorney&&<CareReview key={selectedMatter.id} matter={selectedMatter} today={today}/>}
                   <div className="workspace-case-snapshot mt-4">
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Crash Date</div><div className="mt-2 text-sm font-semibold text-gam-blue">{formatDateDisplay(selectedMatter.incidentDate)}</div></div>
@@ -1015,7 +995,7 @@ export function MissionControl() {
 {attorney && <Readiness today={today} open={selectMatter} onTask={id=>openCapture(id)}/>}
 <Card title="Payment follow-up" subtitle="Recorded line items across unarchived matters. These are not cash receipts.">
 <div className="desk-payments">{money.filter(item=>queueIds.has(item.matterId)).map(item=>
-  <button key={item.id} onClick={()=>selectMatter(item.matterId)}><b>{matters.find(m=>m.id===item.matterId)?.client}</b><span>{item.status} · {item.next||'Check status'}</span><strong>{item.amount}</strong></button>)}
+  <button key={item.id} onClick={()=>selectMatter(item.matterId)}><b>{matters.find(m=>m.id===item.matterId)?.client}</b><span>{item.status} · {item.next||'Check status'}</span><strong>{item.amount || 'Not recorded'}</strong></button>)}
   {!money.some(item=>queueIds.has(item.matterId))&&<p>No payment entries on unarchived matters.</p>}</div>
 </Card>
 <div className="workspace-analytics-details">

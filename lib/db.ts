@@ -4,8 +4,8 @@ import { taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
 
 function currency(value: number | null) {
-  if (value == null) return '$0';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value);
+  if (value == null) return '';
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(value)?0:2, maximumFractionDigits: 2 }).format(value);
 }
 
 function numericCurrency(value?: string) {

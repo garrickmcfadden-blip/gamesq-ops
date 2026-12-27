@@ -9,7 +9,7 @@
     "lint": "eslint . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
     "test": "node --require ./tests/register.cjs --test tests/*.test.cjs",
-    "test:browser": "node tests/browser/flows.cjs && node tests/browser/newflows.cjs && node tests/browser/desk-flows.cjs && node tests/browser/extras.cjs && node tests/browser/follow-ups.cjs",
+    "test:browser": "node tests/browser/flows.cjs && node tests/browser/newflows.cjs && node tests/browser/desk-flows.cjs && node tests/browser/extras.cjs && node tests/browser/follow-ups.cjs && node tests/browser/care.cjs",
     "verify": "npm test && npm run lint && npm run typecheck && npm run build"
   },
   "dependencies": {

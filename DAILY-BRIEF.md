@@ -45,3 +45,9 @@ In **Agenda → Calendar reminders**, the weekday file schedules a generic revie
 - **Agenda → Calendar reminders** stores only the window and requested dates of a snapshot on the browser profile. Anyone using that profile can see those dates. Choose **Clear saved dates** to remove the record. Additions, removals and coverage changes appear above the reminder panel. **Download missing days .ics** can cover additional future days. The app cannot see whether a file was imported, a reminder was delivered or a calendar item changed. Always check the actual appointment times and official deadlines.
 
 When a dated inbound call, email or text appears on or after an unanswered attempt, **Check history first** replaces the single-tap call shortcut in that row. Review the sender and context before calling again. The entry might be from someone else. Only a logged completed conversation resets the check-in clock. Search also opens a matched task directly in **Case file → Tasks**.
+
+## Treatment follow-up
+
+In an active Treatment file, use **Overview → Treatment follow-up** to save a factual visit or barrier update. A scheduled visit becomes a question after its date passes. It does not establish attendance. A new appointment or a contact attempt leaves an unresolved barrier in place. Confirm the outcome first. The controls are for Garrick and the resulting dates and labels appear in shared history. Keep sensitive details out of those labels. The client and their own clinician make care decisions.
+
+On the phone, tap the task in **Matters** to jump to its row. Tap the name for the overview. **Contact** opens the contact section and the three-dot menu contains Archive and Restore. A date beside a task is a recorded commitment. The routine check-in is calculated separately. A value marked “Not recorded” means no dollar estimate was entered.

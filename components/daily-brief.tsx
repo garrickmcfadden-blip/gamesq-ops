@@ -72,6 +72,7 @@ function timing(reason: BriefRow['reasons'][number] | undefined, today: string) 
   if (!reason) return { label: 'No flag', tone: 'quiet' };
   const { day, lane, reminder } = reason;
   const distance = day && dayGap(today, day);
+  if (reminder === 'Check treatment plan') return {label:'Care update',tone:'today'};
   if (typeof distance === 'number') {
     if (lane === 'promises' || (lane === 'contact' && reminder === 'Client check-in')) {
       if (distance < 0) return { label: Math.abs(distance) + (distance === -1 ? ' day late' : ' days late'), tone: 'late' };
@@ -131,7 +132,7 @@ function Actions({ row, initial, inbound, today, open, notify }: {
   initial?: Reminder;
   row: BriefRow;
   today: string;
-  open: (id: string, section?: 'History') => void;
+  open: (id: string, section?: 'History'|'Care') => void;
   notify: (message: string) => void;
 }) {
   const { taskSaves, createTask, recordTouch, touchState, contacts } = useMissionControl();
@@ -177,6 +178,10 @@ function Actions({ row, initial, inbound, today, open, notify }: {
       <p className="brief-prompt">{row.prompt}</p>
       <p><b>Next action</b> {matter.nextAction || 'Verify the next step.'}</p>
       {matter.blocker && <p><b>Waiting on</b> {matter.blocker}</p>}
+      {row.care && <div className="brief-care" data-attention={!!row.care.alert && row.care.alert!=='unknown'}>
+        <p><b>{row.care.label}{row.care.day && ' · '+fmt(row.care.day)}</b>{row.care.detail}</p>
+        <button type="button" onClick={()=>open(matter.id,'Care')}>Review treatment follow-up <span aria-hidden="true">›</span></button>
+      </div>}
       <details className="brief-consider">
         <summary>Questions for this stage</summary>
         {reviewQuestions[matter.stage]?.map(question => <p key={question}>{question}</p>)}
@@ -239,7 +244,7 @@ function Actions({ row, initial, inbound, today, open, notify }: {
 
 export function DailyBrief({ today, open, flags, dueToday }: {
   today: string;
-  open: (id: string, section?: 'History') => void;
+  open: (id: string, section?: 'History'|'Care') => void;
   flags: number;
   dueToday: number;
 }) {
@@ -250,8 +255,8 @@ export function DailyBrief({ today, open, flags, dueToday }: {
   const [limit, setLimit] = useState(6);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
-  const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays),
-    [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays]);
+  const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events),
+    [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events]);
   const callLists = useMemo(() => ({
     now: clientCallList(rows, 'now', today),
     retry: clientCallList(rows, 'retry', today),
@@ -290,7 +295,7 @@ export function DailyBrief({ today, open, flags, dueToday }: {
         lane==='promises' ? 'Matters with dated tasks assigned to you, including future dates.' :
         lane==='contact' && view==='retry' ? 'Attempts without a conversation on or after that date, oldest first. Check history before retrying.' :
         lane==='contact' && view==='week' ? 'Upcoming two-week check-ins, starting tomorrow. Open a row to schedule a reminder.' :
-        lane==='contact' ? 'Confirm first contact or verify the last conversation. Check in every 14 days.' :
+        lane==='contact' ? 'Confirm first contact or verify the last conversation. Routine check-ins are every 14 days.' :
         lane==='review' ? 'Verify offers, calendar dates, records, bills and carrier follow-up.' :
         'Review commitments and offers first. Confirm any unknown call dates.'}</p>
       <input type="search" value={query} placeholder="Find a client or matter" aria-label="Search brief" onChange={e => {reset();setQuery(e.target.value);}}/>
@@ -314,6 +319,7 @@ export function DailyBrief({ today, open, flags, dueToday }: {
       const pinned = !filtered.includes(row);
       const indicator = pinned ? {label:'Updated', tone:'quiet'} : timing(primary, today);
       const knownContact = row.nextContact || row.history.reached;
+      const datedTask = reasons.find(r=>r.lane==='promises' && r.day && r.day<=today);
       const overdueContact = row.nextContact && row.nextContact <= today;
       const call = clientPhone(contacts || [], matter.id);
       const title = shortTitle(matter.title, matter.client);
@@ -334,10 +340,12 @@ export function DailyBrief({ today, open, flags, dueToday }: {
             <small>{matter.stage}{title && ' · ' + title}</small>
           </span>
           <span className="brief-reason">
+            {datedTask && datedTask!==primary && !pinned && datedTask.day!==today &&
+              <small className="brief-commitment">Open task · {datedTask.label} · {fmt(datedTask.day)}</small>}
             <b>{pinned ? 'Updated · outside this filter' : primary?.label || (schedule.length ? 'Today’s schedule' : 'No current flag')}</b>
             {schedule.map(item => <small className="brief-schedule" key={item.key}>
               <strong>{item.kind === 'Task' ? 'Task due today' : 'Event today'}{item.time && ' ' + item.time}</strong>
-              {!(item.kind === 'Task' && primary?.lane === 'promises' && primary.day === today && primary.label === item.label && !pinned)
+              {!((item.kind === 'Task' && primary?.lane === 'promises' && primary.day === today && primary.label === item.label && !pinned) || (primary?.eventId && item.key==='event-'+primary.eventId))
                 && ' · ' + (shortTitle(item.label, matter.client) || item.label)}
             </small>)}
             {showDiscovery && <small className="brief-discovery">Recorded discovery response date · <time dateTime={discovery}>{fmt(discovery)}</time></small>}
@@ -347,12 +355,12 @@ export function DailyBrief({ today, open, flags, dueToday }: {
             {extra > 0 && !pinned && <small>+{extra} more {extra === 1 ? 'item' : 'items'}</small>}
           </span>
           <span className="brief-contact" data-due={!!overdueContact}>
-            {knownContact ? <><b>{row.nextContact ? overdueContact ? 'Check-in due' : 'Next check-in' : 'Last conversation'}</b>
+            {knownContact ? <><b>{row.nextContact ? overdueContact ? 'Check-in due' : 'Next check-in · 14 days' : 'Last conversation'}</b>
               <small><time dateTime={knownContact}>{fmt(knownContact)}</time></small></>
               : row.history.attempted ? <><b>Last attempt</b><small>{fmt(row.history.attempted)}</small></>
               : <span>Unconfirmed</span>}
           </span>
-          <span className="brief-action">{expanded?'Close':'Review'}<span aria-hidden="true">{expanded?'−':'+'}</span></span>
+          <span className="brief-action">{expanded?'Close':'Review'}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span>
         </button>
         {call && !inbound && <a className="brief-call" href={'tel:' + call.number}
           aria-label={'Call ' + matter.client + ' at ' + call.phone} title={'Call ' + call.phone}>

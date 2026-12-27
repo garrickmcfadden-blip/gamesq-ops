@@ -7,6 +7,9 @@ import './agenda-alerts.css';
 import './desk.css';
 import './calendar-pack.css';
 import './communication-entry.css';
+import './care-review.css';
+import './matter-directory.css';
+import './daily-work.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

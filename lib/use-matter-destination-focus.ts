@@ -6,14 +6,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export function useMatterDestinationFocus(activeView: string) {
   const [request, setRequest] = useState(0);
   const consumed = useRef(0);
-  const task = useRef<string>();
+  const target = useRef<string>();
 
   useEffect(() => {
     if (request === consumed.current) return;
     consumed.current = request;
     // If navigation superseded the request, consume it without stealing focus later.
     if (activeView !== 'mission') return;
-    const match = task.current && document.getElementById('workspace-task-' + task.current);
+    const match = target.current && document.getElementById(target.current);
     if (match) {
       match.focus({preventScroll:true});
       match.scrollIntoView({block:'center'});
@@ -25,7 +25,7 @@ export function useMatterDestinationFocus(activeView: string) {
   }, [activeView, request]);
 
   return useCallback((id?:string) => {
-    task.current = id;
+    target.current = id;
     setRequest(previous => previous + 1);
   }, []);
 }

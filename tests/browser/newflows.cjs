@@ -14,6 +14,7 @@ const assert=require('node:assert/strict');
   await fields.nth(9).clear();assert.match(await form.innerText(),/Incomplete/);
   await sect(p,'History');await sect(p,'Money');assert.equal(await fields.nth(0).inputValue(),'');
   await sect(p,'Overview');
+  await p.getByLabel('More matter actions').click();
   await p.getByRole('button',{name:'Archive Matter',exact:true}).click();
   await p.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();
   await p.getByRole('link',{name:'Add contact'}).click();

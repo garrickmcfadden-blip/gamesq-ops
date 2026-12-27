@@ -1,0 +1,135 @@
+/* Keep the next action within reach across the five workspace views. */
+.file-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;row-gap:8px}
+.file-heading p {margin-top:5px;font-size:13px;font-weight:500;color:#4a5f7a}
+.file-heading-actions,.file-heading-actions summary,.file-heading-actions button {display:flex;align-items:center;justify-content:center}
+.file-heading-actions {gap:6px;min-width:0}
+.file-heading-actions summary,.file-heading-actions button {
+  min-width:44px;min-height:44px;cursor:pointer;border-radius:8px;color:#183460;font-size:14px;
+  font-weight:580;border:1px solid #cfdaea;background:white;
+}
+.file-heading-actions .file-contact {padding:0 16px;background:#ecf4fd;color:#173d71}
+.file-heading-actions details {position:relative}
+.file-heading-actions details[open] summary {background:#e8eff8;color:#143565}
+.file-heading-actions summary::-webkit-details-marker {display:none}
+.file-heading-actions details div {position:absolute;top:calc(100% + 6px);right:0;z-index:10;box-shadow:0 8px 26px #11224426;border-radius:8px;background:white}
+.file-heading-actions details button {padding:0 16px;white-space:nowrap;color:#96350d}
+.file-heading-actions :is(button,summary):hover {background:#f1f5fa;border-color:#8598b5}
+.file-next {display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 18px}
+.file-next>div,.file-next>button {display:grid;text-align:left;align-content:center;gap:1px;flex:1 1 210px;min-width:0;border-left:3px solid #b9c9dd;padding:2px 0 2px 12px}
+.file-next>button {border-color:#315f92}
+.file-next>button:hover strong {color:#8e350f;text-decoration:underline;text-underline-offset:4px}
+.file-next span {font-size:13px;color:#50617b;font-weight:510}
+.file-next strong {color:#172342;letter-spacing:-.016em;font-size:16px;line-height:1.38;font-weight:610;overflow-wrap:anywhere}
+.file-next strong span {font-size:18px;color:#154f89}
+.file-next button[data-late=true] {border-color:#bf3d26}
+.file-next button[data-late=true]>span {color:#982d19}
+.workspace-shell .workspace-matter-nav button[aria-pressed=true] {
+  border-radius:0;box-shadow:inset 0 -3px var(--ws-accent,#fa6029);color:var(--gam-blue);background:white;font-weight:680;
+}
+.workspace-shell .workspace-matter-nav button {font-size:14px;min-height:44px}
+.brief-care {font-size:13px;margin-top:12px;border-left:2px solid #becadc;padding-left:12px;color:#465d79}
+.brief-care[data-attention=true]{border-color:#d3652c}
+.brief-care button {color:#244d80;text-decoration:underline;text-underline-offset:3px;padding-block:7px;font-weight:610}
+.daily-brief .brief-action svg {color:#a4370c}
+.daily-brief [aria-expanded=true] .brief-action svg {transform:rotate(180deg)}
+.daily-brief .brief-line .brief-reason small.brief-commitment {display:block;color:#9c3418;font-weight:600;margin:0 0 4px}
+.daily-brief .brief-contact b,.daily-brief .brief-row .brief-line small {font-size:13px}
+.daily-brief .brief-row .brief-line small {line-height:1.38}
+.daily-brief .brief-row .brief-client b {font-weight:640;font-size:16px}
+.workspace-shell .readiness header p,.workspace-shell .readiness :is(small,time) {font-size:13px}
+.workspace-shell .readiness .readiness-picker button[aria-pressed=true] {background:#112147;box-shadow:none}
+.workspace-shell .readiness .readiness-picker button {letter-spacing:0}
+.workspace-shell .workspace-content :is(button,a,summary):focus-visible {outline:3px solid #175987;outline-offset:2px}
+.workspace-shell .workspace-content .brief-jump:focus-visible {outline-color:#fff}
+.workspace-shell .workspace-content :is(button,summary) {touch-action:manipulation}
+@media(max-width:680px) {
+ .workspace-shell .workspace-content {padding-block:10px 32px;gap:10px}
+ .workspace-shell .workspace-header-body {gap:7px}
+ .workspace-shell .workspace-header-body>:first-child {flex:1 1 100px}
+ .workspace-shell .workspace-header h1 {font-size:22px}
+ .workspace-shell .workspace-header .workspace-eyebrow {display:none}
+ .workspace-shell[data-view=queue] .workspace-eyebrow {display:block;font-size:12px;margin:0}
+ .workspace-shell .workspace-content .desk-actions button {min-height:44px}
+ .workspace-shell .workspace-navigation {letter-spacing:0}
+ .workspace-shell .workspace-sidebar {padding-top:4px;row-gap:4px}
+ .workspace-shell .workspace-sidebar :is(.workspace-account button,.workspace-search-trigger){min-width:44px;min-height:44px}
+ .workspace-shell .workspace-sidebar .workspace-navigation button {min-height:48px;padding-block:4px 7px;font-size:clamp(11px,3vw,12px)}
+ .workspace-shell .workspace-header {min-height:44px}
+ .workspace-shell .workspace-content .daily-brief .brief-top {padding-block:12px 8px;gap:7px}
+ .daily-brief .brief-top .brief-kicker {position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+ .daily-brief .brief-top h2 {margin:0;font-size:25px}
+ .daily-brief .brief-top .brief-jump {padding-top:5px;gap:4px 12px}
+ .daily-brief .brief-tools p {display:none}
+ .daily-brief .brief-tools {padding:7px 10px}
+ .daily-brief .brief-tools input {padding-inline:12px}
+ .daily-brief .brief-call-views {padding:7px 10px 0}
+ .daily-brief .brief-row .brief-line {padding-block:10px;gap:2px 6px}
+ .daily-brief .brief-timing {margin-top:3px}
+ .daily-brief .brief-action {gap:4px}
+ .daily-brief .brief-row .brief-line .brief-client b {font-size:17px}
+ .daily-brief .brief-tabs button {font-size:12.5px}
+ .daily-brief .brief-line .brief-reason {font-size:14px}
+ .daily-brief :is(.brief-care button,.brief-links a,.brief-foot summary,.brief-consider summary) {min-height:44px;padding-block:12px}
+ .workspace-shell .workspace-content .workspace-client-card {padding-top:13px}
+ .workspace-shell .file-heading {gap:6px}
+ .workspace-shell .file-heading>div:first-child {flex:1 1 138px}
+ .workspace-shell .file-heading #matter-workspace-title {font-size:23px}
+ .workspace-shell .file-heading-actions .file-contact {font-size:13px;padding-inline:10px}
+ .workspace-shell .file-next {margin-block:10px;gap:6px}
+ .workspace-shell .file-next strong {font-size:15px}
+ .workspace-shell .workspace-matter-nav button {font-size:13px;min-height:44px}
+ .workspace-shell .workspace-contact dd a {display:inline-flex;align-items:center;min-height:44px}
+ .workspace-shell .workspace-client-card>.space-y-5>*+* {margin-top:12px}
+ .workspace-shell .workspace-content .workspace-card :is(button, select,.file-heading-actions summary) {min-height:44px}
+ .workspace-shell .workspace-content .desk-meeting {gap:6px 10px}
+ .workspace-shell .workspace-content .desk-meeting button {font-size:14px}
+ .workspace-shell .workspace-content .desk-meeting>div button {font-size:13px;padding:6px 9px}
+ .workspace-shell .workspace-content .desk-meeting>div {gap:6px}
+ .workspace-shell .workspace-content .desk-range {gap:4px}
+ .workspace-shell .workspace-content .desk-range button {font-size:12.5px;padding:5px 9px;flex:auto}
+ .workspace-shell .workspace-content .desk-sub {margin:9px 0;gap:4px}
+ .workspace-shell .desk-sub p {font-size:12px}
+ .workspace-shell .desk-privacy {margin-bottom:6px}
+ .workspace-shell .calendar-pack {padding-inline:10px;margin-block:6px 10px}
+ .workspace-shell .calendar-pack summary span {margin-left:0}
+ .workspace-shell .workspace-analytics>h2 {position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden}
+ .workspace-shell .workspace-analytics .workspace-summary {margin-top:0}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid {gap:7px}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button {padding:9px 11px;gap:2px;grid-template-columns:auto 1fr;align-items:baseline;column-gap:6px}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button b {font-size:19px;grid-row:1;grid-column:1}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button span {font-size:12px;line-height:1.25}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button small {grid-column:1/-1}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button:nth-child(4) {display:flex;flex-direction:column-reverse;gap:2px;justify-content:center;align-items:flex-start}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button:nth-child(4) b {font-size:16px}
+ .workspace-shell .workspace-analytics .workspace-summary>.grid>button:nth-child(4) small {display:none}
+ .workspace-shell .workspace-analytics .readiness {margin-top:10px}
+ .workspace-shell .readiness header {padding:12px 15px}
+ .workspace-shell .readiness header h2 {font-size:18px}
+ .workspace-shell .readiness-picker button {font-size:13px}
+ .workspace-shell .readiness-tools h3 {font-size:15px}
+ .workspace-shell .readiness-tools {padding-block:10px;gap:6px}
+ .workspace-shell .readiness-task {min-height:44px}
+}
+@container history (max-width:480px) {
+ .matter-history .history-search {grid-template-columns:minmax(0,1fr) minmax(112px,42%)}
+ .matter-history .history-search select {text-overflow:ellipsis}
+ .matter-history .history-ranges {display:grid;grid-template-columns:repeat(4, minmax(0,1fr));gap:2px}
+ .matter-history .history-ranges button {font-size:12px;line-height:1.25;padding:5px 2px;overflow-wrap:anywhere}
+ .matter-history .history-ranges button span {display:block;margin-left:0}
+ .matter-history .history-count {min-height:31px}
+ .matter-history .history-task {padding-inline:8px}
+}
+@media(max-width:350px) {
+ .workspace-shell .workspace-matter-nav button {font-size:12px}
+ .workspace-shell .workspace-header .workspace-eyebrow {display:none}
+ .workspace-shell .file-heading-actions {margin-left:auto}
+ .workspace-shell .daily-brief .brief-line .brief-action {font-size:0;gap:0}
+}
+
+.workspace-shell .file-next>button,.workspace-shell .file-next>div {border-radius:0}
+.workspace-shell .file-heading+.file-next {margin-top:15px}
+.workspace-shell .file-next>button {min-height:44px}
+@media(max-width:680px) {
+ .workspace-shell .file-heading+.file-next {margin-top:10px}
+ .workspace-shell .file-heading p {font-size:12.5px;margin-top:3px}
+}

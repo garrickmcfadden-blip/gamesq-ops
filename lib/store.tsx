@@ -69,7 +69,9 @@ interface MissionControlContextValue {
 const MissionControlContext = createContext<MissionControlContextValue | null>(null);
 
 function formatCurrency(value?: string) {
-  return value ? `$${value}` : '$0';
+  const clean = value?.replace(/[$,]/g, '').trim();
+  if (!clean || !Number.isFinite(Number(clean))) return '';
+  return new Intl.NumberFormat('en-US', {style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(Number(clean)) ? 0 : 2,maximumFractionDigits:2}).format(Number(clean));
 }
 
 function formatEventTime(startsAt?: string) {

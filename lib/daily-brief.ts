@@ -1,4 +1,7 @@
-import type { ActivityItem, Matter, MatterMilestone, Task } from './types';
+import { careReviews, type CareStatus } from './care-review';
+import { isOpenMatter } from './open-matter';
+export { isOpenMatter };
+import type { ActivityItem, EventItem, Matter, MatterMilestone, Task } from './types';
 import { dayGap, localDay } from './calendar-day';
 
 export const touchLabels = {
@@ -7,7 +10,7 @@ export const touchLabels = {
   sent: 'Carrier update sent',
 } as const;
 export type TouchKind = keyof typeof touchLabels;
-export const reminders = ['Return client call', 'Client check-in', 'Review carrier update', 'Check records and bills', 'Review offer terms', 'Confirm calendar dates', 'Follow up on client payment'] as const;
+export const reminders = ['Return client call', 'Client check-in', 'Review carrier update', 'Check records and bills', 'Check treatment plan', 'Review offer terms', 'Confirm calendar dates', 'Follow up on client payment'] as const;
 export type Reminder = typeof reminders[number];
 
 export function touchText(kind: TouchKind, date: string) {
@@ -16,7 +19,7 @@ export function touchText(kind: TouchKind, date: string) {
 
 type History = Partial<Record<TouchKind, string>>;
 type Lane = 'contact' | 'review' | 'promises';
-type Reason = { lane: Lane; rank: number; label: string; day?: string; reminder: Reminder };
+type Reason = { eventId?: string; lane: Lane; rank: number; label: string; day?: string; reminder: Reminder };
 export type BriefRow = {
   matter: Matter;
   reasons: Reason[];
@@ -26,11 +29,9 @@ export type BriefRow = {
   unansweredSince?: string;
   carrier?: string;
   prompt: string;
+  care?: CareStatus;
 };
 
-export function isOpenMatter(m: Matter) {
-  return !m.archived && !/^(closed|file closed|archived|declined)$/i.test(m.status?.trim());
-}
 
 function addDays(day: string, count: number) {
   return new Date(Date.parse(day) + count * 86400000).toISOString().slice(0, 10);
@@ -78,7 +79,15 @@ function recentHistory(entries: ActivityItem[], today: string) {
   return history;
 }
 
-export function buildBrief(matters: Matter[], milestones: MatterMilestone[], activity: ActivityItem[], tasks: Task[], today: string, offerDays: number) {
+export function buildBrief(matters: Matter[], milestones: MatterMilestone[], activity: ActivityItem[], tasks: Task[], today: string, offerDays: number, events: EventItem[] = []) {
+  const careById = careReviews(matters,milestones,activity,today);
+  const schedule = new Map<string, EventItem[]>();
+  for (const event of events) {
+    if (!event.matterId || localDay(event.startsAt) !== today) continue;
+    const list = schedule.get(event.matterId) ?? [];
+    list.push(event);
+    schedule.set(event.matterId,list);
+  }
   const histories = recentHistory(activity, today);
   const dates = new Map(milestones.map(m => [m.matterId, m]));
   const open = new Map<string, Task[]>();
@@ -96,6 +105,13 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
     const flag = (lane: Lane, rank: number, label: string, reminder: Reminder, day?: string) => {
       reasons.push({ lane, rank, label, day, reminder });
     };
+    const care = careById.get(matter.id);
+    if (care?.alert && care.alert !== 'unknown') {
+      flag('contact', care.alert === 'barrier' ? 2 : 4, care.label, 'Check treatment plan', care.day);
+    }
+    for (const event of (schedule.get(matter.id) || []).sort((a,b)=>Date.parse(a.startsAt!)-Date.parse(b.startsAt!))) {
+      reasons.push({lane:'review',rank:0,label:event.title,day:today,reminder:'Confirm calendar dates',eventId:event.id});
+    }
     const unsettled = !m.settlementReachedAt && !m.clientCheckSentAt;
     const firstOffer = milestoneDay(m.firstOfferAt);
     if (unsettled && firstOffer) flag('review', 1, 'First offer recorded · verify current terms and timing', 'Review offer terms', firstOffer);
@@ -160,7 +176,7 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
       : matter.stage === 'Litigation' ? 'What is the strongest competing account? Which witness or record could change the next decision?'
       : 'What is still outstanding before the client can receive their money?';
     reasons.sort((a, b) => a.rank - b.rank || (a.day || 'z').localeCompare(b.day || 'z'));
-    return { matter, history, reasons, nextContact, unansweredSince, carrier, tasks: list, prompt };
+    return { matter, history, reasons, nextContact, unansweredSince, carrier, tasks: list, prompt, care };
   });
   return rows.sort((a, b) => (a.reasons[0]?.rank ?? 10) - (b.reasons[0]?.rank ?? 10)
     || (a.reasons[0]?.day ?? 'z').localeCompare(b.reasons[0]?.day ?? 'z') || a.matter.client.localeCompare(b.matter.client));
