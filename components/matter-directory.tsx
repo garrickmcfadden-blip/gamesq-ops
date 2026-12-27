@@ -5,9 +5,12 @@ import { dayGap, localDay } from '@/lib/calendar-day';
 import { directoryTasks, type DirectoryTask } from '@/lib/directory-tasks';
 import { isOpenMatter } from '@/lib/open-matter';
 import type { Matter, Task } from '@/lib/types';
+import { identityLabel, identityName, type IdentityCheck } from '@/lib/file-identity';
+import { IdentitySummary } from './identity-summary';
 
 type DirectoryProps = {
   matters: readonly Matter[];
+  identities?: ReadonlyMap<string,IdentityCheck>;
   tasks: readonly Task[];
   today: string;
   sort: 'client' | 'priority' | 'statute' | 'value';
@@ -20,13 +23,14 @@ const calendarDate = new Intl.DateTimeFormat('en-US', {
 const localTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 const formatDay = (day: string) => calendarDate.format(new Date(day + 'T12:00:00Z'));
 
-function matterDescription(matter: Matter) {
+function matterDescription(matter: Matter, separateClaim:boolean) {
   const title = matter.title.trim();
   const client = matter.client.trim();
   const tail = title.slice(client.length);
   const distinct = client && title.toLowerCase().startsWith(client.toLowerCase()) && (!tail || /^\s*[:|·–—-]/.test(tail))
     ? tail.replace(/^[\s:|·–—-]+/, '') : title;
-  return [matter.stage, distinct || matter.claimNumber].filter(Boolean).join(' · ');
+  const detail=distinct || matter.claimNumber;
+  return [matter.stage, separateClaim && detail===matter.claimNumber?.trim() ? '' : detail].filter(Boolean).join(' · ');
 }
 
 function dueLabel({ day, time, task }: DirectoryTask, today: string) {
@@ -35,8 +39,8 @@ function dueLabel({ day, time, task }: DirectoryTask, today: string) {
   return time === undefined ? date : date + ', ' + localTime.format(time);
 }
 
-function NextStep({ matter, next, today, onOpen }: Pick<DirectoryProps, 'today' | 'onOpen'> & {
-  matter: Matter; next?: DirectoryTask;
+function NextStep({ matter, next, today, onOpen, identity }: Pick<DirectoryProps, 'today' | 'onOpen'> & {
+  matter: Matter; next?: DirectoryTask; identity?:IdentityCheck;
 }) {
   const action = matter.nextAction?.trim();
   if (!next) return <>
@@ -55,7 +59,7 @@ function NextStep({ matter, next, today, onOpen }: Pick<DirectoryProps, 'today' 
         <path d="M8 12 17 3m-7 0h7v7" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
       <span>
-        <span className="sr-only">Open task for {matter.client} </span>
+        <span className="sr-only">Open task for {identity ? identityLabel(matter,identity) : matter.client} </span>
         <span className="directory-action">{task.title}</span>
         <span className="directory-meta">
           <span className={urgency >= 100 ? 'directory-overdue' : urgency === 90 ? 'directory-today' : ''}>
@@ -70,10 +74,13 @@ function NextStep({ matter, next, today, onOpen }: Pick<DirectoryProps, 'today' 
   </>;
 }
 
-function MatterRow({ matter, today, next, sort, onOpen }: Omit<DirectoryProps, 'matters' | 'tasks'> & {
+function MatterRow({ matter, today, next, sort, onOpen, identities }: Omit<DirectoryProps, 'matters' | 'tasks'> & {
   matter: Matter; next?: DirectoryTask;
 }) {
   const open = isOpenMatter(matter);
+  const check=identities?.get(matter.id);
+  const shared=check?.overlap && check.matter.id===matter.id ? check : undefined;
+  const name=(shared ? identityName(matter.client) : matter.client) || 'Name missing';
   const day = localDay(matter.statute?.slice(0, 10));
   const near = open && day && dayGap(today, day) <= 14;
   const statute = day ? <time dateTime={day} className={near ? 'directory-near' : undefined}>{formatDay(day)}</time>
@@ -84,10 +91,12 @@ function MatterRow({ matter, today, next, sort, onOpen }: Omit<DirectoryProps, '
     ? ['Archived', matter.status].filter(Boolean).join(' · ') : matter.status;
   return <tr data-open={open} onClick={() => onOpen(matter.id)}>
     <td className="directory-client">
-      <button type="button" className="workspace-matter-link" aria-label={`Open matter ${matter.title} for ${matter.client}`}
+      <button type="button" className="workspace-matter-link"
+        aria-label={shared ? 'Open matter '+identityLabel(matter,shared) : `Open matter ${matter.title} for ${name}`}
         onClick={event => { event.stopPropagation(); onOpen(matter.id); }}>
-        <span className="directory-name">{matter.client}</span>
-        <span className="directory-meta">{matterDescription(matter)}</span>
+        <span className="directory-name">{name}</span>
+        <span className="directory-meta">{matterDescription(matter,!!shared)}</span>
+        {shared && <IdentitySummary identity={shared}/>}
       </button>
     </td>
     <td className="directory-standing">
@@ -95,7 +104,7 @@ function MatterRow({ matter, today, next, sort, onOpen }: Omit<DirectoryProps, '
       {status && <span className="directory-meta">{status}</span>}
     </td>
     <td className="directory-step">
-      <NextStep matter={matter} next={next} today={today} onOpen={onOpen}/>
+      <NextStep matter={matter} next={next} today={today} onOpen={onOpen} identity={shared}/>
     </td>
     <td className="directory-statute">
       {statute}
@@ -109,7 +118,7 @@ function MatterRow({ matter, today, next, sort, onOpen }: Omit<DirectoryProps, '
       <details>
         <summary>
           <span>{sort === 'value' ? <>Value · {value}</> : <>Statute · {statute}</>}</span>
-          <span className="directory-toggle">Details<span className="sr-only"> for {matter.client}</span>
+          <span className="directory-toggle">Details<span className="sr-only"> for {shared ? identityLabel(matter,shared) : name}</span>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
@@ -127,7 +136,7 @@ function MatterRow({ matter, today, next, sort, onOpen }: Omit<DirectoryProps, '
   </tr>;
 }
 
-export function MatterDirectory({ matters, tasks, today, sort, onOpen }: DirectoryProps) {
+export function MatterDirectory({ matters, identities, tasks, today, sort, onOpen }: DirectoryProps) {
   const nextByMatter = useMemo(() => directoryTasks(tasks, today), [tasks, today]);
   if (!matters.length) return <p className="directory-empty" role="status">No matters match the current filters.</p>;
   return <div className="directory-list">
@@ -140,7 +149,7 @@ export function MatterDirectory({ matters, tasks, today, sort, onOpen }: Directo
         <th scope="col" className="directory-value" aria-sort={sort === 'value' ? 'descending' : undefined}>Value / source</th>
         <th scope="col" className="directory-facts">File details</th>
       </tr></thead>
-      <tbody>{matters.map(matter => <MatterRow key={matter.id} matter={matter} today={today} sort={sort}
+      <tbody>{matters.map(matter => <MatterRow key={matter.id} matter={matter} identities={identities} today={today} sort={sort}
         next={matter.archived ? undefined : nextByMatter.get(matter.id)} onOpen={onOpen}/>)}</tbody>
     </table>
   </div>;

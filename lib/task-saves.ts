@@ -222,14 +222,17 @@ export class TaskSaves {
       return false;
     } finally { this.busy = false; this.emit(); }
   }
-  async create(input: Omit<Task, 'id'>, source: Marker['source']) {
+  async create(input: Omit<Task, 'id'>, source: Marker['source']): Promise<Task|false> {
     if (this.blocked()) return false;
     if (!['matter', 'queue', 'brief'].includes(source)) return false;
     try {
       const due = taskCreationDue(input.due);
       if (this.error === taskDueInputMessage) this.error = '';
       const task = { ...input, due, id: crypto.randomUUID() };
-      return this.run(task, 'create', source, () => this.deps.create(task));
+      // Only return the generated ID after finish() checks this exact row and account.
+      // Separate tasks can share a matter, title, owner and due time.
+      return this.run(task, 'create', source, () => this.deps.create(task))
+        .then<Task|false>(verified => verified ? task : false);
     } catch (error) {
       if (error instanceof TaskDueInputError) this.error = taskDueInputMessage;
       else { this.ready = false; this.error = 'A task identifier could not be created. No save was sent.'; }

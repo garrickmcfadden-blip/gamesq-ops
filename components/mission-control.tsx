@@ -19,6 +19,8 @@ import { MatterIntake } from '@/components/matter-intake';
 import { IntakeNext, useIntake } from '@/components/intake-next';
 import { MatterDirectory } from '@/components/matter-directory';
 import { MatterHeading } from '@/components/matter-heading';
+import { IdentitySummary } from '@/components/identity-summary';
+import { identityIndex, identityLabel, identityName, taskFileDetails } from '@/lib/file-identity';
 import { CareReview } from '@/components/care-review';
 import { DeskSearch, Icon, views, type View } from '@/components/desk-search';
 import { NetComparison } from '@/components/net-comparison';
@@ -161,7 +163,10 @@ export function MissionControl() {
   const [requestDraftId,setRequestDraftId]=useState('');
   const [requestMismatch,setRequestMismatch]=useState(false);
   const [captureError,setCaptureError] = useState(false);
-  const [captureNotice,setCaptureNotice] = useState('');
+  const [captureNotice,setCaptureNotice] = useState<{message:string;task:Task}>();
+  useEffect(()=>{
+    if (saveStatus.type==='saving') setCaptureNotice(undefined);
+  },[saveStatus]);
   const pageTitle = useRef<HTMLHeadingElement>(null);
   const [focusStat,setFocusStat]=useState('');
   const [expandedFilters,setExpandedFilters]=useState(false);
@@ -242,7 +247,12 @@ export function MissionControl() {
 
   const openMatters = useMemo(() => queueMatters.filter(isOpenMatter), [queueMatters]);
   const openIds = useMemo(() => new Set(openMatters.map(m => m.id)), [openMatters]);
+  const identities=useMemo(()=>identityIndex(matters),[matters]);
   const captureId = openIds.has(queueTaskMatterId) ? queueTaskMatterId : '';
+  const taskIdentity=identities.get(captureId);
+  const capturedTask=captureNotice && openIds.has(captureNotice.task.matterId)
+    ? tasks.find(t=>t.id===captureNotice.task.id && t.matterId===captureNotice.task.matterId && t.status!=='done')
+    : undefined;
   const {summaryStats, urgentMatterIds} = useMemo(() => {
     const activeMatters = openMatters;
     const now = new Date();
@@ -372,8 +382,16 @@ export function MissionControl() {
     dismissCompletion();
     setActiveView(view);
     intake.hide();
-    setCaptureNotice('');
-    requestAnimationFrame(()=>{pageTitle.current?.focus({preventScroll:true});window.scrollTo(0,0);});
+    setCaptureNotice(undefined);
+    const origin=document.activeElement;
+    requestAnimationFrame(()=>{
+      const title=pageTitle.current;
+      // A new row or input can receive focus before this frame runs.
+      if (!title || title.textContent!==views[view] ||
+        (document.activeElement!==origin && document.activeElement!==document.body)) return;
+      title.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    });
   }
 
   function openCapture(id?:string, requireDate=false, requestId=''){
@@ -389,7 +407,7 @@ export function MissionControl() {
       setQueueTaskDue('');setQueueTaskTime('');
     }
     setCaptureError(false);
-    setCaptureNotice('');
+    setCaptureNotice(undefined);
     capture.current?.showModal();
   }
 
@@ -397,6 +415,7 @@ export function MissionControl() {
     if(!matterId)return;
     const change=()=>{
       setRequestPosition(request);
+      setCaptureNotice(undefined);
       dismissCompletion();
       if(matterId!==selectedMatter?.id) {
         setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
@@ -467,8 +486,10 @@ export function MissionControl() {
     const due = queueTaskDue ? queueTaskDue+'T'+(queueTaskTime||'09:00')+':00' : 'No due date';
 
     setCaptureError(false);
-    if (await createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' }, 'queue')) {
-      setCaptureNotice('Task saved for '+queueTaskOwner+' · '+openMatters.find(m=>m.id===matterId)?.client);
+    const saved=await createTask({ matterId, title:queueTaskTitle.trim(), owner:queueTaskOwner || 'Garrick', due, priority:'medium', status:'open' },'queue');
+    if (saved) {
+      const label=[identityName(taskIdentity?.matter.client) || 'Name missing',taskFileDetails(taskIdentity)].filter(Boolean).join(' · ');
+      setCaptureNotice({message:'Task saved for '+saved.owner+' · '+label,task:saved});
       setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');setQueueTaskTime('');capture.current?.close();
     }else setCaptureError(true);
   }
@@ -573,8 +594,16 @@ export function MissionControl() {
           ? 'This is a different request on the same file. Close to keep the existing draft, or clear it before choosing the new request.'
           : 'This draft belongs to a different file. Close it to keep it, or clear it before adding a task on another file.'}</p>}
         <form onSubmit={e=>{e.preventDefault();void submitQueueTask();}} className="desk-capture-form">
-         <label>Matter<select disabled={!!requestDraftId||captureMismatch||taskCreationBlocked} value={captureId} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter"><option value="">Choose matter</option>{openMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select></label>
-         <label>Next action<input disabled={captureMismatch||taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" /></label>
+         <label>Matter<select disabled={!!requestDraftId||captureMismatch||taskCreationBlocked} value={captureId} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter" aria-describedby={taskIdentity?.overlap?'task-file-identity':undefined}><option value="">Choose matter</option>{openMatters.map(matter=>{
+           const check=identities.get(matter.id);
+           return <option key={matter.id} value={matter.id}>{check?.overlap ?
+             check.fileRef+' · '+identityLabel(matter) : matter.client+' — '+matter.title}</option>;
+         })}</select></label>
+         {!!taskIdentity?.overlap && <div className="task-file-identity" role="status">
+           <bdi>{identityName(taskIdentity.matter.client) || 'Name missing'}</bdi>
+           <IdentitySummary identity={taskIdentity} id="task-file-identity"/>
+         </div>}
+         <label className="capture-title">Next action<input disabled={captureMismatch||taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" /></label>
          <label>Owner<select disabled={captureMismatch||taskCreationBlocked} value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task owner"><option>Garrick</option><option>Doug</option></select></label>
          <label>Due date{requirePlanDate?' (required)':''}<input required={requirePlanDate} disabled={captureMismatch||taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => {setQueueTaskDue(e.target.value);if(!e.target.value)setQueueTaskTime('');}} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" /></label>
          {queueTaskDue&&<>
@@ -613,32 +642,43 @@ export function MissionControl() {
           </div>}
         {attorney && requestPosition && activeView==='mission' && <div className="review-return">
           <button type="button" onClick={()=>{
-            dismissCompletion();intake.hide();setCaptureNotice('');setActiveView('review');
+            dismissCompletion();intake.hide();setCaptureNotice(undefined);setActiveView('review');
           }}>← Return to provider requests</button>
           <span>Keep the same search and filters</span>
         </div>}
         <DraftShelf drafts={drafts} matters={matters} editing={activeView==='mission'&&section==='History'?selectedMatter?.id:undefined}
           open={id=>selectMatter(id,'History',undefined,'matter-note-editor')}/>
-        {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
-        {(!lastCompletion||saveStatus.message!=='Task save verified.') &&
+        {captureNotice&&<div className="desk-success capture-receipt">
+          <div>
+            <div role="status">
+              <strong>{captureNotice.task.title}</strong>
+              <p>{captureNotice.message}</p>
+              <p>{captureNotice.task.due==='No due date' ? 'No due date' : 'Due '+formatTaskDue(captureNotice.task.due)}</p>
+            </div>
+            {capturedTask && <button type="button" className="receipt-open"
+              onClick={()=>selectMatter(capturedTask.matterId,'Tasks',capturedTask.id)}>Open saved task</button>}
+          </div>
+          <button type="button" aria-label="Dismiss" onClick={()=>setCaptureNotice(undefined)}><Icon name="close"/></button>
+        </div>}
+        {(!(lastCompletion||captureNotice)||saveStatus.message!=='Task save verified.') &&
           !(activeView==='directory' && intake.saved && !intake.shown && !intake.dirty && saveStatus.message==='Matter created.') &&
           <SaveStatusBanner status={saveStatus} />}
         <SaveGuard/>
-        <CompletionReceipt/>
+        <CompletionReceipt due={lastCompletion ? formatTaskDue(lastCompletion.task.due) : ''} fileDetails={taskFileDetails(identities.get(lastCompletion?.task.matterId || ''))}/>
         <ReviewNotice/>
         {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
-          <section className="workspace-card" aria-label="Task save status" role="status">
+          <div className="workspace-card" aria-label="Task save status" role="status">
             <p>{taskSaves.error || (!taskSaves.ready ? 'Checking task save availability…' : taskSaves.busy ? 'Task save or read is pending. Task actions are temporarily unavailable.' : 'A task save needs confirmation. Read it again before another task attempt.')}</p>
             {!taskSaves.ready ? <button disabled={taskSaves.busy} type="button" className="mt-3 rounded-xl border px-4 py-2" onClick={() => void recoverTaskSave('')}>Check task recovery</button> : null}
             {taskSaves.recovery.map(pending => <div key={pending.id} className="mt-3 flex flex-wrap items-center gap-3"><span>{tasks.find(task => task.id === pending.id)?.title || 'New task'} · {pending.kind === 'create' ? 'creation' : pending.kind === 'plan' ? 'owner or due date' : 'status'} unconfirmed</span><button disabled={taskSaves.busy} type="button" className="rounded-xl border px-4 py-2" onClick={() => void readTaskSave(pending.id)}>Read task again</button></div>)}
-          </section>
+          </div>
         ) : null}
 
 
         {activeView === 'queue' ? (
-          <div className="space-y-6">
-            <div id="team-queue" tabIndex={-1}><Commitments today={today} open={selectMatter} blocked={taskActionBlocked} agenda={()=>go('agenda')}/></div>
-            {attorney && <DailyBrief today={today} onTask={openCapture}
+          <div className="today-work space-y-6">
+            <div id="team-queue" tabIndex={-1}><Commitments identities={identities} today={today} open={selectMatter} blocked={taskActionBlocked} agenda={()=>go('agenda')}/></div>
+            {attorney && <DailyBrief identities={identities} today={today} onTask={openCapture}
               checkView={checkView} setCheckView={setCheckView} scheduleNext={matter=>scheduleIntake(matter,true)}
               open={(id,destination,focus)=>{
               if(destination==='Care') {
@@ -651,7 +691,7 @@ export function MissionControl() {
               dueToday={queueTodayTasks.length + queueTodayEvents.length} />}
 
             {!(attorney && checkView.active && checkView.session && !checkView.session.paused) && <>
-            <Agenda today={today} open={selectMatter} add={openCapture} compact/>
+            <Agenda identities={identities} today={today} open={selectMatter} add={openCapture} compact/>
             <div>
             <Card title="Daily Action Queue" subtitle="Check the firm calendar independently. Dates and tasks here depend on recorded entries.">
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -675,6 +715,7 @@ export function MissionControl() {
                   {closedTasks.map(task=><button key={task.id} type="button" className="w-full rounded-xl border border-slate-200 p-3 text-left"
                     onClick={()=>selectMatter(task.matterId,'Tasks',task.id)}>
                     <b>{task.title}</b><span className="block text-sm">{task.matter?.client} · {task.owner} · {formatDateDisplay(task.due)}</span>
+                    <span className="task-file-details">{taskFileDetails(identities.get(task.matterId))}</span>
                   </button>)}
                 </div>
               </Card>}
@@ -684,9 +725,27 @@ export function MissionControl() {
               </Card>
 
               <Card title="Assigned work" subtitle="Upcoming and undated work. Keep case evaluation with Garrick.">
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Garrick</h3><div className="mt-3 space-y-3">{queueGarrickTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueGarrickTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Garrick task.</p> : null}</div></div>
-                  <div><h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">Doug</h3><div className="mt-3 space-y-3">{queueDougTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-blue/10 bg-white/70 p-3"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start text-xs font-semibold text-emerald-600">Done</button></div>)}{!queueDougTasks.length ? <p className="text-sm text-gam-blue/55">No upcoming Doug task.</p> : null}</div></div>
+                <div className="assigned-list grid gap-5 md:grid-cols-2">
+                  {[{owner:'Garrick',items:queueGarrickTasks},{owner:'Doug',items:queueDougTasks}].map(({owner,items})=>
+                    <div key={owner}>
+                      <h3 className="text-xs uppercase tracking-[0.18em] text-gam-orange">{owner}</h3>
+                      <div className="mt-3 space-y-3">
+                        {items.map((task,i)=>{
+                          const details=taskFileDetails(identities.get(task.matterId));
+                          const fileId='assigned-'+owner+'-'+i;
+                          return <div key={task.id} className="assigned-row">
+                            <button type="button" className="assigned-open" id={fileId} onClick={()=>selectMatter(task.matterId,'Tasks',task.id)}>
+                              <strong>{task.title}</strong>
+                              <span>{task.matter?.client} · {details && owner+' · '}{formatTaskDue(task.due)}</span>
+                              {details && <span className="task-file-details">{details}</span>}
+                            </button>
+                            <button type="button" className="assigned-done" aria-describedby={fileId}
+                              disabled={taskActionBlocked(task.id)} onClick={()=>updateTaskStatus(task.id,'done')}>Done</button>
+                          </div>;
+                        })}
+                        {!items.length && <p className="text-sm text-gam-blue/55">No upcoming {owner} task.</p>}
+                      </div>
+                    </div>)}
                 </div>
               </Card>
             </div>
@@ -695,7 +754,7 @@ export function MissionControl() {
             </>}
           </div>
         ) : activeView==='agenda' ? (<>
-          <Agenda today={today} open={selectMatter} add={openCapture}/>
+          <Agenda identities={identities} today={today} open={selectMatter} add={openCapture}/>
           <details className="workspace-section"><summary>All open tasks and dependencies</summary>
 <Card title={panels.triage.title} subtitle={panels.triage.subtitle}>
               {warnings.length ? <div className="mb-4 space-y-2">{warnings.map((warning, idx) => <button key={`${warning.matterId}-${idx}`} onClick={() => selectMatter(warning.matterId)} className={`w-full rounded-xl border px-3 py-2 text-left ${warning.severity === 'high' ? 'border-red-500/40 bg-red-500/10 text-red-100' : 'border-orange-500/40 bg-orange-500/10 text-orange-100'}`}><div className="text-xs uppercase tracking-[0.18em]">{warning.label}</div><div className="mt-1 text-sm">{warning.detail}</div></button>)}</div> : null}
@@ -768,7 +827,7 @@ export function MissionControl() {
               </select>
               <div className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue/70"><button onClick={()=>{setStageFilter('all');setPriorityFilter('all');setSearch('');setShowArchived(false);}}>Clear filters</button></div>
             </div>
-            <MatterDirectory matters={directoryMatters} tasks={tasks} today={today} sort={directorySort} onOpen={selectMatter} />
+            <MatterDirectory identities={identities} matters={directoryMatters} tasks={tasks} today={today} sort={directorySort} onOpen={selectMatter} />
           </Card>
 
         </>) : activeView==='mission' ? (
@@ -777,7 +836,7 @@ export function MissionControl() {
               {/* Recreate the entire file subtree for a new matter. Never reuse an editor across clients. */}
               {selectedMatter ? <div key={selectedMatter.id} className="space-y-5">
                 <div className="rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <MatterHeading matter={selectedMatter} tasks={selectedTasks} today={today}
+                  <MatterHeading matter={selectedMatter} identity={identities.get(selectedMatter.id)} tasks={selectedTasks} today={today}
                     contact={()=>selectMatter(selectedMatter.id,'Overview',undefined,'client-contact-title')}
                     openTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
                     archive={() => setConfirmAction({title:selectedMatter.archived?'Restore matter?':'Archive matter?',message:selectedMatter.client+' · '+(selectedMatter.archived?'Return this matter to the directory.':'Remove this case from the active list and hide its open tasks. Verify outstanding dates first.'),confirmLabel:selectedMatter.archived?'Restore matter':'Archive matter',action:()=>void updateMatter(selectedMatter.id,{archived:!selectedMatter.archived,archivedAt:selectedMatter.archived?undefined:new Date().toISOString()})})} />

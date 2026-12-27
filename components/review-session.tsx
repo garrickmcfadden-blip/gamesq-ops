@@ -188,7 +188,8 @@ export function ReviewSession({session,files,today,update,render}:Props) {
             if(state==='reviewed') reviewed.delete(id);
             setConfirmEnd(false);setNote('');update({...session,current:id,reviewed});
           }}>
-            <span><b>{entry.row.matter.client}</b><span>{entry.row.matter.claimNumber||entry.row.matter.title}</span></span>
+            <span><b>{entry.row.matter.client}</b><span>{entry.row.matter.claimNumber||entry.row.matter.title}</span>
+              {!!entry.identity?.overlap && <span>{entry.identity.day || 'Date unknown'} · File {entry.identity.fileRef}</span>}</span>
             <span>{checkProgress(entry).missing.join(', ') || (state==='deferred' ? 'Review again' : entry.row.matter.stage)}</span>
             <b>{state==='reviewed'?'Recheck':labels[state]} <span aria-hidden="true">›</span></b>
           </button>

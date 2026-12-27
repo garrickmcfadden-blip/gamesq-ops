@@ -1,0 +1,55 @@
+'use strict';
+// Stress the comparison page size and the underlying team queue on small screens.
+const {run}=require('./smoke.cjs');
+const {sharedFiles}=require('./identity-fixture.cjs');
+const {db,ids,uid,now}=sharedFiles();
+const sample=db.matters.find(m=>m.id===ids.first);
+const clients='Renée García-Moore '+('A'.repeat(60))+" O'Neill Davenport";
+sample.client_name=clients;
+sample.claim_number='KEY'+('9876543210'.repeat(7));
+for(let i=0;i<27;i++)db.matters.push({...sample,id:uid(2000+i),incident_date:i%2?'2023-03-01':null,archived:i%3===0,status:i%3===1?'Closed':'Active',client_name:i%3===0?'Other '+i:clients,claim_number:i%3===1?'TBD':sample.claim_number,title:'Crash '+i});
+run(async({page,calls,assert})=>{
+ const btn=(s,name)=>s.getByRole('button',{name,exact:typeof name==='string'});
+ const fit=async s=>assert(await s.evaluate(el=>el.scrollWidth<=el.clientWidth+1 && document.documentElement.scrollWidth<=innerWidth));
+ page.setDefaultTimeout(3500);
+ await btn(page,/^File check/).click();
+ const panel=page.locator('.file-check');
+ await panel.getByRole('searchbox').fill('000010');
+ const trigger=btn(panel,/^Compare files/);
+ await trigger.click();
+ const modal=page.getByRole('dialog',{name:'Compare files',exact:true});
+ const items=modal.locator('.compare-list .compare-line');
+ const more=btn(modal,/^More files/);
+ await modal.waitFor();
+ assert.equal(await items.count(),8);
+ assert.match(await modal.innerText(),/27 other files · 9 open/);
+ await more.click();
+ assert.equal(await items.count(),20);
+ await more.click();
+ assert.equal(await items.count(),27);
+ assert.equal(await more.count(),0);
+ assert.match(await modal.innerText(),/Date unknown/);
+ assert.match(await modal.innerText(),/Claim missing/);
+ for(const [width,height] of [[320,480],[360,640],[640,320],[768,1024],[1440,900]]){
+   await page.setViewportSize({width,height});
+   await page.waitForTimeout(120);
+   await fit(modal);
+   const size=await modal.locator('.compare-pin').evaluate(el=>[el.getAttribute('data-pin'),el.offsetHeight<=window.innerHeight*.44]);
+   assert.equal(size[0],String(size[1]));
+   console.log('PASS 27 additional files ·',width,'×',height,'· selected reference pinned',size[0]);
+ }
+ await page.keyboard.press('Escape');
+ assert(await trigger.evaluate(el=>el===document.activeElement));
+ await trigger.click();
+ assert.equal(await items.count(),8);
+ await page.keyboard.press('Escape');
+ await page.setViewportSize({width:320,height:480});
+ await btn(page,'New task').click();
+ const task=page.getByRole('dialog',{name:'New task'});
+ await task.getByLabel('Task matter').selectOption(ids.first);
+ await fit(task);
+ await task.locator('.task-file-identity').getByText(clients).waitFor();
+ await page.keyboard.press('Escape');
+ assert(!calls.some(c=>c.method!=='GET'));
+ console.log('PASS long name and claim · return to opener · dialog resets · no writes');
+},{db,now,context:{viewport:{width:320,height:480}}}).catch(e=>{console.error(e);process.exitCode=1});

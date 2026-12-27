@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { run } = require('./smoke.cjs');
 const { makeScenario } = require('../scenarios/seeds.cjs');
+const { sharedFiles } = require('./identity-fixture.cjs');
 const axePath = require.resolve('axe-core/axe.min.js');
 const widths = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
 const sections = ['Overview', 'Tasks', 'History', 'Dates & records', 'Details', 'Money'];
@@ -111,6 +112,31 @@ async function visit(role) {
   }, { db, now, role, context: { viewport: widths[0], reducedMotion: 'reduce' } });
 }
 
+async function sharedNames(){
+  const {db,now,ids}=sharedFiles();
+  await run(async({page,calls})=>{
+    await page.addScriptTag({path:axePath});
+    const nav=page.locator('.workspace-navigation');
+    await button(nav,'Matters').click();
+    await inspect(page,'Directory with shared details');
+    await button(nav,'Today').click();
+    await page.getByRole('button',{name:/^File check/}).click();
+    const files=page.locator('.file-check');
+    await files.getByRole('button',{name:/^Shared details/}).click();
+    await inspect(page,'Shared details');
+    await files.getByRole('button',{name:/^Compare files/}).first().click();
+    await inspect(page,'Compare files',true);
+    await page.keyboard.press('Escape');
+    await button(files,'Open tasks').first().click();
+    await page.locator('.file-heading .identity-summary').waitFor();
+    await inspect(page,'File heading with shared details');
+    await button(page,'New task').click();
+    await page.getByLabel('Task matter',{exact:true}).selectOption(ids.first);
+    await inspect(page,'Select matching file',true);
+    assert(calls.every(c=>c.method==='GET'));
+  },{db,now,context:{viewport:widths[0],reducedMotion:'reduce'}});
+}
+
 function report() {
   const issues = new Map();
   const review = new Map();
@@ -154,7 +180,8 @@ function report() {
   try {
     await visit('anonymous');
     await visit('garrick');
-    assert.equal(scans.length, 48);
+    await sharedNames();
+    assert.equal(scans.length, 58);
   } finally {
     report();
   }

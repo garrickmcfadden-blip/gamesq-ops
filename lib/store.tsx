@@ -33,7 +33,7 @@ interface MissionControlContextValue {
   updateMatterMilestone: (matterId: string, updates: Partial<MatterMilestone>) => Promise<void>;
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
   saveTaskPlan: (before: Task, after: Task) => Promise<boolean>;
-  createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<boolean>;
+  createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<Task|false>;
   taskSaves: TaskSaveView;
   lastCompletion?:{task:Task;before:TaskStatus};
   dismissCompletion:()=>void;

@@ -8,6 +8,8 @@ import { localDay } from '@/lib/calendar-day';
 import type { Matter } from '@/lib/types';
 import { startReview, type CheckSession } from '@/lib/file-review';
 import { ReviewSession } from './review-session';
+import { CompareFiles } from './compare-files';
+import type { IdentityCheck } from '@/lib/file-identity';
 import { TaskPlanAction } from './task-plan-action';
 
 export type CheckView = {active:boolean; filter:CheckFilter; query:string; limit:number;session?:CheckSession};
@@ -93,7 +95,8 @@ function Steps({file, today, open, schedule, pin}:{
   </div>;
 }
 
-export function FileCheck({files, today, view, change, open, schedule}:{
+export function FileCheck({identities, files, today, view, change, open, schedule}:{
+  identities:ReadonlyMap<string,IdentityCheck>;
   files:FileReview[]; today:string; view:CheckView; change:(view:CheckView)=>void; open:Open; schedule:(matter:Matter)=>void;
 }) {
   const {touchState} = useMissionControl();
@@ -103,7 +106,7 @@ export function FileCheck({files, today, view, change, open, schedule}:{
   const matching = files.filter(f=>checkMatches(f,query));
   const filtered = matching.filter(f=>f.flags[filter]);
   const shown = filtered.slice(0,limit);
-  const scope={all:'',plan:' with task gaps',contact:' with contact flags',stage:' with stage flags',dates:' with date flags'}[filter];
+  const scope={all:'',shared:' with shared details',plan:' with task gaps',contact:' with contact flags',stage:' with stage flags',dates:' with date flags'}[filter];
   const previous = matching.find(f=>f.row.matter.id===pinned);
   if(previous && !shown.includes(previous)) shown.unshift(previous);
   function renderFile(file:FileReview) {
@@ -116,8 +119,9 @@ export function FileCheck({files, today, view, change, open, schedule}:{
           <span>{matter.title && !matter.title.includes(matter.claimNumber || matter.id) ? matter.title+' · ' : ''}{matter.claimNumber || 'Claim unavailable'}</span>
           <b>{matter.stage||'Stage missing'}</b>
           {file.statusMissing && <span data-flag>File status missing</span>}
-          {view.session && !view.session.paused && <span>{matter.incidentDate && localDay(matter.incidentDate) ? 'Crash · '+fmt(matter.incidentDate.slice(0,10)) : 'Crash date unconfirmed'}</span>}
+          {!file.flags.shared && view.session && !view.session.paused && <span>{matter.incidentDate && localDay(matter.incidentDate) ? 'Crash · '+fmt(matter.incidentDate.slice(0,10)) : 'Crash date unconfirmed'}</span>}
           {file.signal && <span data-flag>{file.signal}</span>}
+          {file.identity && file.flags.shared && <CompareFiles current={file.identity} index={identities}/>}
           <div className="check-actions"><button type="button" onClick={()=>open(matter.id,'Details','matter-stage')}>Review stage</button>
             {file.statusMissing && <button type="button" onClick={()=>open(matter.id,'Details','matter-status')}>Check status</button>}
           </div>
@@ -145,7 +149,7 @@ export function FileCheck({files, today, view, change, open, schedule}:{
         onChange={e=>reset({query:e.target.value})}/>
     </div>
     <div role="group" aria-label="File checks" className="check-filters">
-      {checkFilters.map(([key,label])=><button key={key} type="button" aria-pressed={filter===key}
+      {checkFilters.filter(([key])=>key!=='shared'||filter===key||files.some(f=>f.flags.shared)).map(([key,label])=><button key={key} type="button" aria-pressed={filter===key}
         onClick={()=>reset({filter:key})}>{label} <b>{matching.filter(f=>f.flags[key]).length}</b></button>)}
       {view.session ? <button type="button" id="start-review" onClick={()=>change({...view,session:{...view.session!,paused:false}})}>Resume review</button>
         : filtered.length>0 && <button type="button" id="start-review" onClick={()=>{
@@ -155,7 +159,8 @@ export function FileCheck({files, today, view, change, open, schedule}:{
     </div>
     <div className="check-guide">
       <span role="status">{filtered.length} of {files.length} open</span>
-      {filter==='plan' ? 'Missing an open task, action, team owner or valid date.' :
+      {filter==='shared' ? 'Open files with the same client name or claim as another file. Compare dates before entering information.' :
+        filter==='plan' ? 'Missing an open task, action, team owner or valid date.' :
         filter==='contact' ? 'No confirmed conversation, later attempt or check-in due.' :
         filter==='stage' ? 'Missing status, unknown stage or a later milestone to reconcile.' :
         filter==='dates' ? 'Missing statute, invalid entry or a recorded date within 14 days or earlier. Verify the calendar.' :

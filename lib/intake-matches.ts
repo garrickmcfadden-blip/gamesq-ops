@@ -1,10 +1,10 @@
 import type { Matter } from './types';
 
-function claimKey(value = '') {
+export function claimKey(value = '') {
   return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
-function nameKey(value = '') {
+export function nameKey(value = '') {
   // Preserve word boundaries and spelling. A shared surname is insufficient.
   return /[\p{L}\p{N}]/u.test(value)
     ? value.normalize('NFC').trim().replace(/\s+/gu, ' ').replace(/’/g, "'").toLowerCase()

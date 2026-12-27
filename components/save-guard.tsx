@@ -64,7 +64,7 @@ export function SaveGuard() {
   </aside>;
 }
 
-export function CompletionReceipt() {
+export function CompletionReceipt({fileDetails,due}:{fileDetails:string;due:string}) {
   const {lastCompletion,dismissCompletion,undoCompletion,taskSaves,matters,reviewMoves,tasks}=useMissionControl();
   useEffect(()=>{
     if(!lastCompletion)return;
@@ -78,13 +78,14 @@ export function CompletionReceipt() {
   if(!row||!matter)return null;
   const blocked=!taskSaves.ready||taskSaves.busy||reviewMoves.blocked(task.id)||
     taskSaves.recovery.length>=32||taskSaves.recovery.some(r=>r.id===task.id);
-  return <aside className="task-receipt" role="status" aria-label="Task completed">
+  return <div className="task-receipt" role="status" aria-label="Task completed">
     <div>
       <span>Task save verified.</span>
       <strong>{task.title}</strong>
-      <p>{matter.client} · Marked done. Other work is unchanged.</p>
+      <p>{task.owner} · {due==='No due date'?due:'Due '+due}</p>
+      <p>{matter.client}{fileDetails && ' · '+fileDetails} · Marked done. Other work is unchanged.</p>
     </div>
     <button type="button" aria-label="Undo task completion" disabled={blocked} onClick={()=>void undoCompletion()}>Undo</button>
     <button type="button" aria-label="Dismiss task confirmation" onClick={dismissCompletion}>×</button>
-  </aside>;
+  </div>;
 }

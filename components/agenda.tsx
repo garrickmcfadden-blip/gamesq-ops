@@ -1,4 +1,5 @@
 'use client';
+import { taskFileDetails, type IdentityCheck } from '@/lib/file-identity';
 import { AgendaCheck } from './agenda-check';
 import { useMemo,useState } from 'react';
 import { useMissionControl } from '@/lib/store';
@@ -14,7 +15,7 @@ function download(e:AgendaEntry){
  a.href=url;a.download='Mission-Control-'+e.day+'.ics';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-export function Agenda({today,open,add,compact=false}:{today:string;open:(id:string,destination?:'Tasks'|'Dates & records'|'Overview',taskId?:string,focus?:string)=>void;add:(id:string)=>void;compact?:boolean}){
+export function Agenda({today,open,add,compact=false,identities}:{identities:ReadonlyMap<string,IdentityCheck>;today:string;open:(id:string,destination?:'Tasks'|'Dates & records'|'Overview',taskId?:string,focus?:string)=>void;add:(id:string)=>void;compact?:boolean}){
  const {matters,milestones,tasks,events,taskSaves,updateTaskStatus}=useMissionControl();
  const [range,setRange]=useState<typeof ranges[number]>('Next 14 days');
  const [query,setQuery]=useState('');
@@ -42,6 +43,7 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
      {next.map(e=><button key={e.key} type="button" disabled={!e.matter} onClick={()=>enter(e)}>
        <span>{e.day===today?'Today':short(e.day).split(',').slice(0,2).join(',')} · {e.kind==='Event'?time(e):e.kind}</span>
        <b>{e.client} · {e.label}</b>
+       <span className="task-file-details">{taskFileDetails(identities.get(e.matter || ''))}</span>
      </button>)}
    </section>;
  }
@@ -67,15 +69,18 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
    {filtered.slice(0,limit).map((e,i)=>{
      const d=dayGap(today,e.day);
      const id=e.taskId;
+     const details=taskFileDetails(identities.get(e.matter || ''));
+     const contextId=details ? 'agenda-file-'+i : undefined;
      return <div key={e.key}>
        {e.day!==filtered[i-1]?.day && <h3 className="desk-date" data-risk={d<0}>{short(e.day)} {d<0?' · '+(-d)+'d past':d===0?' · Today':d===1?' · Tomorrow':''}</h3>}
        <div className="desk-meeting" data-entry={e.key} data-day={e.day}>
          <span>{time(e)}<small>{e.kind==='Target'?'Internal target':e.kind}</small></span>
-         <button type="button" disabled={!e.matter} onClick={()=>enter(e)}><b>{e.label}</b><small>{e.client}{e.owner?' · '+e.owner:''}</small></button>
+         <button type="button" disabled={!e.matter} onClick={()=>enter(e)}><b>{e.label}</b><small id={contextId}>{e.client}{e.owner?' · '+e.owner:''}
+           {details && <span className="task-file-details">{details}</span>}</small></button>
          <div>
-          {e.kind!=='Target' && d>=0&&<button type="button" onClick={()=>{download(e);setDownloaded('Calendar file created for '+short(e.day)+'. Import it and verify the alert in your calendar.');}}>Save .ics</button>}
-          {e.matter&&<button type="button" onClick={()=>add(e.matter!)}>Follow up</button>}
-          {id && <button type="button" aria-label={'Mark done · '+e.label} disabled={!taskSaves.ready||taskSaves.busy||taskSaves.recovery.length>=32||taskSaves.recovery.some(r=>r.id===id)} onClick={()=>void updateTaskStatus(id,'done')}>Done</button>}
+          {e.kind!=='Target' && d>=0&&<button type="button" aria-describedby={contextId} onClick={()=>{download(e);setDownloaded('Calendar file created for '+short(e.day)+'. Import it and verify the alert in your calendar.');}}>Save .ics</button>}
+          {e.matter&&<button type="button" aria-describedby={contextId} onClick={()=>add(e.matter!)}>Follow up</button>}
+          {id && <button type="button" aria-label={'Mark done · '+e.label} aria-describedby={contextId} disabled={!taskSaves.ready||taskSaves.busy||taskSaves.recovery.length>=32||taskSaves.recovery.some(r=>r.id===id)} onClick={()=>void updateTaskStatus(id,'done')}>Done</button>}
          </div>
        </div>
      </div>;

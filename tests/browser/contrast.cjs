@@ -5,6 +5,7 @@
 const assert = require('node:assert/strict');
 const { run } = require('./smoke.cjs');
 const { makeScenario } = require('../scenarios/seeds.cjs');
+const { sharedFiles } = require('./identity-fixture.cjs');
 const context = { deviceScaleFactor: 1, reducedMotion: 'reduce' };
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 
@@ -226,10 +227,44 @@ async function workspace({ page, db, calls }) {
   assert(calls.every(c => c.method === 'GET'), 'Contrast checks must be read-only');
 }
 
+async function sharedContrast({page,calls}){
+  const width=page.viewportSize().width;
+  await page.getByRole('button',{name:/^File check/}).click();
+  const panel=page.locator('.file-check');
+  await panel.getByRole('button',{name:/^Shared details/}).click();
+  await decorative(button(page,'Full agenda'),'Full agenda','→');
+  await panel.getByRole('button',{name:/^Compare files/}).first().click();
+  const modal=page.getByRole('dialog',{name:'Compare files'});
+  await modal.waitFor();
+  const first=modal.locator('.compare-list > p').first();
+  const last=modal.locator('.compare-list > p').last();
+  const readings=[await visibleText(first)];
+  await modal.evaluate(el=>el.scrollTo(0,el.scrollHeight));
+  readings.push(await visibleText(last));
+  const current=modal.locator('.compare-pin .compare-line');
+  const archive=modal.locator('.compare-list .compare-line').last();
+  for(const group of [current,archive]){
+    for(const element of await group.locator('small,strong').all()) readings.push(await visibleText(element));
+  }
+  await page.keyboard.press('Escape');
+  await modal.waitFor({state:'hidden'});
+  await button(page,'New task').click();
+  const task=page.getByRole('dialog',{name:'New task'});
+  await task.getByLabel('Task matter').selectOption(sharedFiles().ids.first);
+  await task.locator('.task-file-identity').waitFor();
+  await task.evaluate(el=>el.scrollTop=0);
+  for(const label of [task.locator('p').first(),task.locator('.task-file-identity > bdi'),task.locator('.identity-reference')]){
+    readings.push(await visibleText(label));
+  }
+  assert(calls.every(c=>c.method==='GET'));
+  console.log('PASS '+width+' · current file, archive, comparison guidance and task identity '+Math.min(...readings).toFixed(2));
+}
+
 (async () => {
   await run(banner, { role: 'anonymous', context });
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     const { db, now } = makeScenario('A');
     await run(workspace, { db, now, context: { ...context, viewport } });
+    await run(sharedContrast,{db:sharedFiles().db,now,context:{...context,viewport}});
   }
 })().catch(error => { console.error(error); process.exitCode = 1; });

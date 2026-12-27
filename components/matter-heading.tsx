@@ -1,12 +1,15 @@
 'use client';
 
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { Matter, Task } from '@/lib/types';
 import { directoryTasks } from '@/lib/directory-tasks';
 import { localDay } from '@/lib/calendar-day';
+import { identityName, type IdentityCheck } from '@/lib/file-identity';
+import { IdentitySummary } from './identity-summary';
 
 type Props = {
   matter: Matter;
+  identity?: IdentityCheck;
   tasks: Task[];
   today: string;
   contact: () => void;
@@ -22,8 +25,10 @@ function due(task: Task, today: string) {
   return text + (task.due.length > 10 ? ' · ' + new Date(task.due).toLocaleTimeString('en-US', {hour:'numeric',minute:'2-digit'}) : '');
 }
 
-export function MatterHeading({ matter, tasks, today, openTask, archive, contact }: Props) {
+export function MatterHeading({ matter, identity, tasks, today, openTask, archive, contact }: Props) {
   const menu = useRef<HTMLDetailsElement>(null);
+  const summaryId=useId();
+  const shared=identity?.overlap && identity.matter.id===matter.id ? identity : undefined;
   const first = directoryTasks(tasks, today).get(matter.id);
   const next = first?.day && !matter.archived ? first.task : undefined;
   const overdue = next && localDay(next.due)! < today;
@@ -31,11 +36,13 @@ export function MatterHeading({ matter, tasks, today, openTask, archive, contact
   const rest = matter.title.slice(matter.client.length);
   const description = matter.title.toLowerCase().startsWith(matter.client.toLowerCase()) &&
     (!rest || /^\s*[:|·–—-]/.test(rest)) ? rest.replace(/^[\s:|·–—-]+/, '') : matter.title;
+  const label=shared ? identityName(matter.client) : matter.client || matter.title;
+  const title=shared && description.trim()===matter.claimNumber?.trim() ? '' : description;
   return <>
     <div className="workspace-matter-heading file-heading">
       <div>
-        <h2 id="matter-workspace-title" tabIndex={-1}>{matter.client || matter.title}</h2>
-        <p>{[description,matter.stage, matter.owner || 'Unassigned',matter.archived?'Archived':''].filter(Boolean).join(' · ')}</p>
+        <h2 id="matter-workspace-title" tabIndex={-1} aria-describedby={shared ? summaryId : undefined}>{label || 'Name missing'}</h2>
+        <p>{[title,matter.stage, matter.owner || 'Unassigned',matter.archived?'Archived':''].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="file-heading-actions">
         <button type="button" className="file-contact" onClick={contact}>Contact</button>
@@ -60,6 +67,7 @@ export function MatterHeading({ matter, tasks, today, openTask, archive, contact
           </div>
         </details>
       </div>
+      {shared && <IdentitySummary identity={shared} id={summaryId}/>}
     </div>
     <div className="file-next">
       {next && <button type="button" data-late={overdue} onClick={()=>openTask(next.id)}>

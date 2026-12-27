@@ -20,6 +20,17 @@ Garrick can open **Today → File check** before entering a large batch of updat
 4. **Dates** shows missing statutes, invalid recorded dates and entered dates through the next 14 days, including past dates. Check the official calendar for active obligations, independently of this filter. A task due date and a legal deadline are separate.
 5. **Refresh tasks** and check the assignment after handoff. If a task save is unconfirmed, inspect the original task using the recovery control. An unconfirmed change warrants verification before another edit.
 
+### Check which file you mean
+
+In **Today → File check**, choose **Shared details** when it appears. Use **Compare files** on an open matter. The selected file stays at the top when there is room. Compare the crash day, claim, client and status against the source document. A shared detail does not count as a missing task or a data error. A person may have two collisions, and several people may share a claim.
+
+- Garrick can compare direct matches, including closed or archived files. Closing the comparison returns to the same list or review. It neither edits nor links the files. If identity is uncertain during a review, choose **Set aside**.
+- Matching uses only the full names and claim numbers loaded in this session. It ignores capitalization, extra spaces in names and punctuation in claim numbers. Some common placeholders are skipped. Different spellings or missing values can hide a match. Verify the person independently.
+- The short reference helps distinguish these rows in Mission Control. It can lengthen or change as files change. Search it in File check. Keep using the firm’s original file identifiers elsewhere.
+- Doug can check the current task’s client, crash, claim and due time. Leave an uncertain item open and ask Garrick. File evaluation stays with Garrick.
+
+When two appointment tasks look alike, compare **both** dates. The crash date identifies the event. The due day and time identify the work. In **New task**, confirm the file under the picker, the action, the owner and the date. After a verified save, **Open saved task** goes to that exact open task. On **Today** or **Agenda**, check the due day before selecting **Done**. The last verified completion has a short-lived **Undo** control in the same tab. If a save is unconfirmed, use recovery before trying again.
+
 ### Work one file at a time
 
 For a first run, choose **Task gaps** and confirm the number of files on **Start review**. The original list stays in order while you fix entries, even when an edit clears a flag. Newly opened matters appear the next time you start a list.

@@ -144,6 +144,11 @@ function controller() {
       onTask:value => state.verified.push(value),
       onStatus:status => { state.notice = status; },
       read:async () => state.actual,
+      create:async input=>{
+        state.writes++;
+        state.sent=input;
+        return state.alter ? state.alter(input) : {...input};
+      },
       plan:async (_before, _after, begin) => {
         if (state.preflight) await state.preflight();
         await begin();
@@ -199,4 +204,27 @@ test('preflight, lost identity and failed journal storage cannot submit a plan',
     assert.deepEqual(state.verified, action === 'stale' ? [{...task, owner:'Garrick'}] : []);
     if (action === 'closed' || action === 'stale') assert.equal(saves.blocked(id), false);
   }
+});
+
+test('a new task link can only use the verified ID even when every other field repeats',async()=>{
+  const {state,start,memory}=controller();
+  const saves=start();
+  await saves.initialize();
+  const input={matterId:file,title:'Confirm time',owner:'Doug',priority:'medium',due:'No due date',status:'open'};
+  const first=await saves.create(input,'queue');
+  assert.deepEqual(first,state.sent);
+  const second=await saves.create(input,'queue');
+  assert.notEqual(first.id,second.id);
+  assert.deepEqual(second,{...first,id:state.sent.id});
+  assert.deepEqual(state.verified,[first,second]);
+  assert.equal(memory.size,0);
+  state.alter=()=>first;
+  assert.equal(await saves.create(input,'queue'),false);
+  assert.equal(state.writes,3);
+  assert.deepEqual(state.verified,[first,second]);
+  assert(saves.blocked());
+  assert.equal(state.view.creation,'unverified');
+  assert.equal(await saves.create(input,'queue'),false);
+  assert.equal(state.writes,3);
+  assert.doesNotMatch(memory.get('first'),/Confirm time|Doug/);
 });

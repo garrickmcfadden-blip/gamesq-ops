@@ -1,0 +1,37 @@
+/* Restrict the extra fields to rows sharing a name or claim. */
+.identity-summary {
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:3px 12px;
+  min-width:0;
+  max-width:100%;
+  line-height:1.4;
+  color:#405572;
+  font-size:13px;
+  font-weight:480;
+  letter-spacing:normal;
+  font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere;
+}
+.identity-summary > span {min-width:0;max-width:100%}
+.identity-summary :is(bdi,time) {font-weight:640;color:#173658}
+.identity-summary .identity-repeats {
+  display:flex;flex-wrap:wrap;gap:2px 10px;color:#87380d;font-weight:660;
+}
+.identity-summary .identity-unknown {color:#87380d;font-weight:590}
+.identity-summary .identity-reference {font-size:12px}
+.identity-summary .identity-reference bdi {letter-spacing:.025em}
+.directory-client .identity-summary {margin-top:5px;gap:2px 8px}
+.directory-client .identity-summary .identity-repeats {font-size:12px}
+.file-heading > .identity-summary {
+  flex:1 1 100%;
+  gap:4px 18px;
+  background:#fff6e9;
+  border-inline-start:3px solid #be4c12;
+  border-radius:0 6px 6px 0;
+  padding:9px 12px;
+}
+@media(max-width:680px) {
+  .file-heading > .identity-summary {padding:7px 9px;gap:3px 12px}
+}

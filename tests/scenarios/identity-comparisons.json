@@ -1,0 +1,138 @@
+{
+  "method": "Independent blind AI evaluations. The first three compare two task descriptions with published competitor workflows, then screen pairs. The last two compare only GAMESQ screenshots. Each side string lists written choices first, then image choices in order. Identifiers and dates are fictional. Descriptions were prepared for these tasks. The judges did not sign in to other products or test behavior.",
+  "prior": "71b3c07547eef714b7df764533999e5d295e132c",
+  "sources": [
+    [
+      "https://help.clio.com/hc/en-us/articles/9286019831707-Matter-Numbering-Scheme",
+      "https://help.clio.com/hc/en-150/articles/9204917906971-Create-and-Edit-Tasks"
+    ],
+    [
+      "https://supportcenter.casepeer.com/en/articles/9343416-standard-case-search",
+      "https://supportcenter.casepeer.com/en/articles/9343723-link-a-case-with-an-existing-case",
+      "https://supportcenter.casepeer.com/en/articles/9343502-merge-a-duplicate-case",
+      "https://supportcenter.casepeer.com/en/articles/9343541-defendant-client-conflict-check"
+    ]
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "tree": "e463be9aecde7a862f2636568d9adf1bc3e3d762",
+      "visualBaseline": "Prior production",
+      "cards": [
+        {
+          "task": "Two open files have the same client name and title but different crashes. From the task window, assign an appointment confirmation to the correct crash. Confirm which file received it without reopening every case.",
+          "A": "The practice can use sequential matter numbers, client summary names and configurable fields such as year or description. Different cases get distinct matter numbers. Add tasks from inside a matter, from all tasks, or from the global create menu. Tasks can be viewed on a matter and on a calendar. A post-save receipt with a crash date is unspecified.",
+          "B": "When a full name or claim repeats, the task selector shows client, crash date, claim and a short file reference for open matters. The selected fields appear in the dialog and in the save confirmation. A reference may lengthen as files are added. The user remains responsible for selecting the right record. No automated determination identifies a person."
+        },
+        {
+          "task": "Check the identity of an open case before adding data. One other person may share the claim, while a person with the same name may have had a different crash. Find open and inactive possibilities without merging files or changing their status.",
+          "A": "The review queue identifies open files sharing a normalized full name or claim with another record. A read-only comparison groups matches with dates, statuses, identifying references and which fields repeat. It includes inactive matches for context. No fuzzy match, persistent relationship or conflict finding. Staff outside the attorney review see only the current row details.",
+          "B": "Predictive search finds open files by full or partial name, nickname or loss date. A broader search includes every status. Staff can search by name to link related cases and see those links at the top of the file. There are separate merge and conflict tools. Use search without linking or merging to inspect possible matches."
+        }
+      ],
+      "screenPrompts": [
+        "The intended file is Jordan Ellis’s November 2026 crash. Check the chosen file and assignment before saving.",
+        "Choose Jordan Ellis’s January 2027 file in the directory while distinguishing the family member who shares a different claim.",
+        "On a phone, pick the correct Jordan Ellis crash without losing sight of the next task.",
+        "Before working on tasks, confirm the open case belongs to Jordan Ellis’s November crash. Distinguish it from the other file with the same title.",
+        "Compare the selected case with matching active and inactive files to distinguish shared claims from repeated names.",
+        "On a phone, confirm the selected client and determine why another file appears."
+      ],
+      "candidateSide": "BAABBABA",
+      "judgeChoice": "BAABBABA",
+      "caution": "Keep the current selection visible during comparison on a phone."
+    },
+    {
+      "round": 2,
+      "tree": "5af17d6ea9e5fe4434e7214fb7a55b9a8de2dccc",
+      "visualBaseline": "Prior production except for the final phone comparison against round 1",
+      "cards": [
+        {
+          "task": "Two open files have the same client name and title but different crashes. From the task window, assign an appointment confirmation to the correct crash. Confirm which file received it without reopening every case.",
+          "A": "When a full name or claim repeats, the task selector shows client, crash date, claim and a short file reference for open matters. The selected fields appear in the dialog and in the save confirmation. A reference may lengthen as files are added. The user remains responsible for selecting the right record. No automated determination identifies a person.",
+          "B": "The practice can use sequential matter numbers, client summary names and configurable fields such as year or description. Different cases get distinct matter numbers. Add tasks from inside a matter, from all tasks, or from the global create menu. Tasks can be viewed on a matter and on a calendar. A post-save receipt with a crash date is unspecified."
+        },
+        {
+          "task": "Check the identity of an open case before adding data. One other person may share the claim, while a person with the same name may have had a different crash. Find open and inactive possibilities without merging files or changing their status.",
+          "A": "Predictive search finds open files by full or partial name, nickname or loss date. A broader search includes every status. Staff can search by name to link related cases and see those links at the top of the file. There are separate merge and conflict tools. Use search without linking or merging to inspect possible matches.",
+          "B": "The review queue identifies open files sharing a normalized full name or claim with another record. A read-only comparison groups matches with dates, statuses, identifying references and which fields repeat. It includes inactive matches for context. No fuzzy match, persistent relationship or conflict finding. Staff outside the attorney review see only the current row details."
+        }
+      ],
+      "screenPrompts": [
+        "The intended file is Jordan Ellis’s November 2026 crash. Check the chosen file and assignment before saving.",
+        "Choose Jordan Ellis’s January 2027 file in the directory while distinguishing the family member who shares a different claim.",
+        "On a phone, pick the correct Jordan Ellis crash without losing sight of the next task.",
+        "Before working on tasks, confirm the open case belongs to Jordan Ellis’s November crash. Distinguish it from the other file with the same title.",
+        "Compare the selected case with matching active and inactive files to distinguish shared claims from repeated names.",
+        "On a phone, confirm the selected client and determine why another file appears.",
+        "At the bottom of the comparison on a phone, distinguish the selected file and the archived same-name file. This pair compares two different versions of a comparison panel."
+      ],
+      "candidateSide": "ABBABAABA",
+      "judgeChoice": "ABBABAABA",
+      "caution": "Make truncation less likely to hide the difference in the task picker. Preserve a route to the right file."
+    },
+    {
+      "round": 3,
+      "tree": "d65f18c7da337c5d377ab7d776ea7e082cf6f58a",
+      "visualBaseline": "Prior production except for the final phone comparison against round 1",
+      "cards": [
+        {
+          "task": "Two open files have the same client name and title but different crashes. From the task window, assign an appointment confirmation to the correct crash. Confirm which file received it without reopening every case.",
+          "A": "The practice can use sequential matter numbers, client summary names and configurable fields such as year or description. Different cases get distinct matter numbers. Add tasks from inside a matter, from all tasks, or from the global create menu. Tasks can be viewed on a matter and on a calendar. A post-save receipt with a crash date is unspecified.",
+          "B": "When a full name or claim repeats, choices start with a short file reference followed by name, crash date and claim. The selected details appear before submission. The save confirmation repeats them with a shortcut to the same file’s tasks. A reference may lengthen when new records arrive. The user must choose the right file. No automatic identification."
+        },
+        {
+          "task": "Check the identity of an open case before adding data. One other person may share the claim, while a person with the same name may have had a different crash. Find open and inactive possibilities without merging files or changing their status.",
+          "A": "The review queue identifies open files sharing a normalized full name or claim with another record. A read-only comparison groups matches with dates, statuses, identifying references and which fields repeat. It includes inactive matches for context. No fuzzy match, persistent relationship or conflict finding. Staff outside the attorney review see only the current row details.",
+          "B": "Predictive search finds open files by full or partial name, nickname or loss date. A broader search includes every status. Staff can search by name to link related cases and see those links at the top of the file. There are separate merge and conflict tools. Use search without linking or merging to inspect possible matches."
+        }
+      ],
+      "screenPrompts": [
+        "The intended file is Jordan Ellis’s November 2026 crash. Check the chosen file and assignment before saving.",
+        "Choose Jordan Ellis’s January 2027 file in the directory while distinguishing the family member who shares a different claim.",
+        "On a phone, pick the correct Jordan Ellis crash without losing sight of the next task.",
+        "Before working on tasks, confirm the open case belongs to Jordan Ellis’s November crash. Distinguish it from the other file with the same title.",
+        "Compare the selected case with matching active and inactive files to distinguish shared claims from repeated names.",
+        "On a phone, confirm the selected client and determine why another file appears.",
+        "At the bottom of the comparison on a phone, distinguish the selected file and the archived same-name file. This pair compares two different versions of a comparison panel."
+      ],
+      "candidateSide": "BAABABABB",
+      "judgeChoice": "BAABABABB",
+      "caution": "Extra detail costs height. Claim punctuation can vary. The phone directory examples have different scroll positions."
+    },
+    {
+      "round": 4,
+      "tree": "fe5cae0acd57b7a9c82db7f8a71525beece6806c",
+      "visualBaseline": "Prior production",
+      "cards": [],
+      "screenPrompts": [
+        "A coworker assigned you two identical 7 AM confirmations for Jordan Ellis. Pick the November crash in the team schedule.",
+        "From the upcoming work on this phone, identify the January file and its completion action assigned to Doug.",
+        "Check that the right person is assigned to each appointment and tell these files apart.",
+        "Use Agenda to find the appointment task for November 3, 2026. Verify that you can identify the correct Mark done action.",
+        "You marked one client task done. Check whether it was the November or January file and decide if you need to undo it.",
+        "You created a new task for Doug. Confirm which file received it and whether you can review the task directly.",
+        "From the confirmation, check client, crash date, owner, and how to find tasks for that file on a desktop."
+      ],
+      "candidateSide": "ABBAABA",
+      "judgeChoice": "ABBAABA",
+      "caution": "A person can have two identical appointments due on different days. A receipt should show the task and due date."
+    },
+    {
+      "round": 5,
+      "tree": "464d643e66d08728c11d32b8a2f1c83a43a3da57",
+      "visualBaseline": "Round 4 for the first four, prior production for the final pair",
+      "cards": [],
+      "screenPrompts": [
+        "There are two identical appointment confirmations. Identify the owner, crash and due time of each task while scrolled past the heading.",
+        "You completed a repeated appointment action. Confirm it was the one due May 7, 2027 at 7 AM on the November crash before deciding whether to undo it.",
+        "Which exact task did you just create, for what owner and due date? Can you get back to that task?",
+        "Review the new task's owner, exact due date and crash on desktop. Determine how directly you can return to it.",
+        "For a client who has multiple crashes and multiple appointments, locate the correct Done action for the November crash due on May 9."
+      ],
+      "candidateSide": "BBAAB",
+      "judgeChoice": "BBAAB",
+      "caution": "The due day heading on the agenda can scroll out of view. Verify each exact action, including the undo, in a functional test."
+    }
+  ]
+}

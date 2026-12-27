@@ -1,11 +1,12 @@
 import { dayGap, localDay } from './calendar-day';
 import { touchText, type BriefRow } from './daily-brief';
+import type { IdentityCheck } from './file-identity';
 import { taskPlanNeeds } from './task-saves';
 import type { ActivityItem, MatterMilestone, Task } from './types';
 
 export const checkFilters = [
   ['all', 'All open'], ['plan', 'Task gaps'], ['contact', 'Conversation'],
-  ['stage', 'Stage'], ['dates', 'Dates'],
+  ['stage', 'Stage'], ['dates', 'Dates'], ['shared', 'Shared details'],
 ] as const;
 export type CheckFilter = typeof checkFilters[number][0];
 const stages = new Set(['Intake', 'Treatment', 'Demand', 'Litigation', 'Resolution']);
@@ -43,7 +44,7 @@ export function completionSource(entries:readonly ActivityItem[],id:string,day?:
     .map(a=>({id:a.id,logged:localDay(a.createdAt)}))
     .sort((a,b)=>(a.logged||'z').localeCompare(b.logged||'z') || a.id.localeCompare(b.id))[0];
 }
-export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMilestone[], today: string, activity:readonly ActivityItem[]=[]) {
+export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMilestone[], today: string, activity:readonly ActivityItem[]=[],identities?:ReadonlyMap<string,IdentityCheck>) {
   const sources=new Map<string,ActivityItem[]>();
   for (const item of activity) {
     if(item.type!=='note' || !item.matterId) continue;
@@ -74,7 +75,9 @@ export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMi
     const dates = calendarSignals(row, m, today);
     const signal = stageSignal(matter.stage, m, today);
     const statusMissing = !matter.status?.trim();
+    const identity=identities?.get(matter.id);
     const flags = {
+      shared: !!identity?.overlap,
       all: true,
       plan: !steps.length || steps.some(step=>!!step.missing),
       contact: !row.history.reached || !!unansweredSince || !!(nextContact && nextContact <= today),
@@ -84,7 +87,7 @@ export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMi
     const count = Number(flags.plan)+Number(flags.contact)+Number(flags.stage)+Number(flags.dates);
     const time = dates.find(d=>d.day && d.check)?.day;
     const source=completionSource(sources.get(matter.id) || [],matter.id,row.history.reached);
-    return {row, steps, dates, signal, statusMissing, milestone:m, flags, count, time, source};
+    return {row, identity, steps, dates, signal, statusMissing, milestone:m, flags, count, time, source};
   }).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z') ||
     Number(b.flags.plan)-Number(a.flags.plan) || b.count-a.count ||
     a.row.matter.client.localeCompare(b.row.matter.client) || a.row.matter.id.localeCompare(b.row.matter.id));
@@ -93,6 +96,6 @@ export type FileReview = ReturnType<typeof checkFiles>[number];
 
 export function checkMatches(file: FileReview, query: string) {
   const {matter} = file.row;
-  const words = [matter.client, matter.title, matter.claimNumber, matter.stage, matter.nextAction, ...file.steps.flatMap(s=>[s.task.title,s.task.owner])].join(' ').toLowerCase();
+  const words = [matter.client, matter.title, matter.claimNumber, file.identity?.overlap ? file.identity.fileRef : undefined, matter.stage, matter.nextAction, ...file.steps.flatMap(s=>[s.task.title,s.task.owner])].join(' ').toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every(token=>words.includes(token));
 }

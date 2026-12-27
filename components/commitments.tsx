@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { commitmentsForToday, type Commitment } from '@/lib/commitments';
+import { taskFileDetails, type IdentityCheck } from '@/lib/file-identity';
 import { TeamCommitments } from './team-commitments';
 import { useMissionControl } from '@/lib/store';
 
 type Actions = {
+  identities:ReadonlyMap<string,IdentityCheck>;
   open: (matterId: string, section: 'Tasks' | 'Dates & records', taskId?: string) => void;
   blocked: (id: string) => boolean;
   agenda: () => void;
@@ -31,7 +33,7 @@ function Timing({ item, overdue }: { item: Commitment; overdue: boolean }) {
   </span>;
 }
 
-function Group({ items, overdue, open, blocked, agenda }: Actions & { items: Commitment[]; overdue: boolean }) {
+function Group({ items, overdue, open, blocked, agenda, identities }: Actions & { items: Commitment[]; overdue: boolean }) {
   const { taskSaves, updateTaskStatus } = useMissionControl();
   const [expanded, setExpanded] = useState(false);
   // Always surface the next event, even with a long list of pending work.
@@ -46,7 +48,9 @@ function Group({ items, overdue, open, blocked, agenda }: Actions & { items: Com
     </header>
     {!items.length && <p>No {overdue ? 'overdue tasks on open matters.' : 'events or tasks scheduled for today.'}</p>}
     <ul aria-label={title}>
-      {visible.map(item => {
+      {visible.map((item,i) => {
+        const details=taskFileDetails(identities.get(item.matterId || ''));
+        const contextId=details ? 'commit-'+(overdue?'late':'today')+'-'+i : undefined;
         const task = item.kind === 'task';
         const state = task && taskSaves.updates[item.id];
         return <li key={item.kind + item.id} data-kind={item.kind} data-timing={task ? undefined : item.timing}>
@@ -59,13 +63,14 @@ function Group({ items, overdue, open, blocked, agenda }: Actions & { items: Com
             <span className="commit-work">
               <strong>{item.title}</strong>
               <span>{item.client}{task && <> · <b><span className="sr-only">Owner </span>{item.owner}</b></>}</span>
+              {details && <span id={contextId} className="task-file-details">{details}</span>}
             </span>
             {!task && <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
               <path d="m7 4 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>}
           </button>
           {task && <button className="commit-done" type="button" disabled={blocked(item.id)}
-            aria-label={'Mark done · ' + item.title + ' for ' + item.client}
+            aria-label={'Mark done · ' + item.title + ' for ' + item.client} aria-describedby={contextId}
             onClick={() => void updateTaskStatus(item.id, 'done')}>
             {state === 'saving' ? 'Saving' : state === 'unverified' ? 'Check save' : 'Done'}
           </button>}

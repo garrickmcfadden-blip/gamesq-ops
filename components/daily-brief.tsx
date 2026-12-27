@@ -8,6 +8,7 @@ import { latestInboundSinceAttempt } from '@/lib/communication-entry';
 import { useMissionControl } from '@/lib/store';
 import { dayGap, localDay } from '@/lib/calendar-day';
 import { FileCheck, type CheckView } from './file-check';
+import type { IdentityCheck } from '@/lib/file-identity';
 import { useRestoreReview } from './review-position';
 import { checkFiles } from '@/lib/file-check';
 import type { Contact, EventItem, Matter } from '@/lib/types';
@@ -251,10 +252,11 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
   </div>;
 }
 
-export function DailyBrief({ today, open, onTask, flags, dueToday, checkView, setCheckView, scheduleNext }: {
+export function DailyBrief({ identities, today, open, onTask, flags, dueToday, checkView, setCheckView, scheduleNext }: {
   today: string;
   onTask: (id:string) => void;
   open: (id: string, section?: 'History'|'Care'|'Tasks'|'Dates & records'|'Details', focus?:string) => void;
+  identities: ReadonlyMap<string,IdentityCheck>;
   checkView: CheckView;
   setCheckView: (view:CheckView)=>void;
   scheduleNext: (matter:Matter)=>void;
@@ -270,7 +272,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday, checkView, se
   const [notice, setNotice] = useState('');
   const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,{contacts,waitingOn}),
     [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,contacts,waitingOn]);
-  const files = useMemo(()=>checkFiles(rows,tasks,milestones,today,activity),[rows,tasks,milestones,today,activity]);
+  const files = useMemo(()=>checkFiles(rows,tasks,milestones,today,activity,identities),[rows,tasks,milestones,today,activity,identities]);
   useRestoreReview(checkView,setCheckView,files,today);
   const callLists = useMemo(() => ({
     now: clientCallList(rows, 'now', today),
@@ -303,7 +305,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday, checkView, se
         File check <strong>{files.filter(file=>file.count).length} flagged</strong>
       </button>
     </div>
-    {checkView.active ? <FileCheck files={files} view={checkView} change={setCheckView} today={today} open={open} schedule={scheduleNext}/> : <>
+    {checkView.active ? <FileCheck identities={identities} files={files} view={checkView} change={setCheckView} today={today} open={open} schedule={scheduleNext}/> : <>
     {lane === 'contact' && <div className="brief-call-views" role="group" aria-label="Client call lists">
       {([['now','Follow up'],['retry','Not reached'],['week','Next 7 days']] as const).map(([id,label]) =>
         <button key={id} type="button" aria-pressed={view===id}
