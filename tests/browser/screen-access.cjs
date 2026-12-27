@@ -1,0 +1,124 @@
+'use strict';
+// Run against the isolated build described in README.md. smoke.cjs permits
+// only local app assets and intercepts the fictional backend in memory.
+// MC_AXE_DETAILS=1 also prints each violation and manual review as JSON.
+const assert = require('node:assert/strict');
+const { run } = require('./smoke.cjs');
+const { makeScenario } = require('../scenarios/seeds.cjs');
+const axePath = require.resolve('axe-core/axe.min.js');
+const widths = [{ width: 1440, height: 900 }, { width: 390, height: 844 }];
+const sections = ['Overview', 'Tasks', 'History', 'Dates & records', 'Details', 'Money'];
+const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+const scans = [];
+
+async function inspect(page, screen, dialog = false) {
+  for (const viewport of widths) {
+    await page.setViewportSize(viewport);
+    const result = await page.evaluate(async dialog => {
+      await document.fonts.ready;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const root = dialog ? document.querySelector('dialog[open]') : document;
+      if (!root) throw Error('Expected an open dialog');
+      const report = await window.axe.run(root, { resultTypes: ['violations', 'incomplete'] });
+      const nodes = rules => rules.flatMap(rule => rule.nodes.map(node => ({
+        id: rule.id, impact: node.impact || rule.impact,
+        target: node.target.join(' > '), html: node.html.replace(/\s+/g, ' ').slice(0, 180),
+        why: node.failureSummary?.replace(/\s+/g, ' ').trim() || rule.help,
+      })));
+      return {
+        version: report.testEngine.version,
+        failures: nodes(report.violations),
+        review: nodes(report.incomplete),
+      };
+    }, dialog);
+    scans.push({ screen, width: viewport.width, ...result });
+  }
+}
+
+async function visit(role) {
+  const { db, now } = makeScenario('A');
+  await run(async ({ page, calls }) => {
+    await page.addScriptTag({ path: axePath });
+    if (role === 'anonymous') {
+      await page.locator('.signin input[type=email]').waitFor();
+      await inspect(page, 'Sign-in');
+    } else {
+      const nav = page.locator('.workspace-navigation');
+      const tabs = page.locator('.workspace-matter-nav');
+      await page.locator('.daily-brief').waitFor();
+      await inspect(page, 'Today');
+      await button(nav, 'Matters').click();
+      await inspect(page, 'Matters');
+      await button(nav, 'Case file').click();
+      await page.locator('#matter-workspace-title').waitFor();
+      for (const name of sections) {
+        const tab = tabs.getByRole('button', { name: new RegExp('^' + name + '\\b') });
+        await tab.click();
+        assert.equal(await tab.getAttribute('aria-pressed'), 'true');
+        await inspect(page, name);
+      }
+      for (const name of ['Agenda', 'Firm review']) {
+        await button(nav, name).click();
+        await inspect(page, name);
+      }
+      for (const name of ['Search workspace', 'New task']) {
+        await button(page, name).click();
+        const modal = page.getByRole('dialog', { name, exact: true });
+        await modal.waitFor();
+        await inspect(page, name, true);
+        await page.keyboard.press('Escape');
+        await modal.waitFor({ state: 'hidden' });
+      }
+    }
+    assert(!calls.some(c => c.method !== 'GET'), 'The audit must be read-only');
+  }, { db, now, role, context: { viewport: widths[0], reducedMotion: 'reduce' } });
+}
+
+function report() {
+  const issues = new Map();
+  const review = new Map();
+  for (const { screen, width, failures, review: incomplete } of scans) {
+    for (const [group, list] of [[issues, failures], [review, incomplete]]) {
+      for (const node of list) {
+        if (!group.has(node.id)) group.set(node.id, []);
+        group.get(node.id).push({ screen, width, ...node });
+      }
+    }
+  }
+  const count = scans.reduce((total, scan) => total + scan.failures.length, 0);
+  console.log('axe ' + scans[0]?.version + ' · ' + scans.length + ' scans · ' + count + ' failing node occurrences · ' + issues.size + ' rules');
+  for (const [rule, nodes] of [...issues].sort()) {
+    const totals = new Map();
+    const examples = new Map();
+    for (const node of nodes) {
+      if (!totals.has(node.screen)) totals.set(node.screen, [0, 0]);
+      totals.get(node.screen)[node.width === 1440 ? 0 : 1]++;
+      const key = node.target.replace(/:nth-(child|of-type)\(\d+\)/g, '') + node.why;
+      const example = examples.get(key);
+      if (example) example.count++;
+      else examples.set(key, { ...node, count: 1 });
+    }
+    console.log(rule + ' (' + nodes[0].impact + ') · ' + nodes.length + ' · 1440/390 ' +
+      [...totals].map(([screen, pair]) => screen + ' ' + pair.join('/')).join(', '));
+    for (const n of [...examples.values()].sort((a,b) => b.count - a.count).slice(0, 6)) {
+      console.log('  ' + n.count + ' × ' + n.screen + ' ' + n.width + ' ' + n.target + ' · ' + n.html + '\n  ' + n.why);
+    }
+  }
+  if (review.size) console.log('Manual review · ' + [...review].sort().map(([rule, nodes]) => rule + ' ' + nodes.length).join(', '));
+  if (process.env.MC_AXE_DETAILS === '1') {
+    for (const [kind, groups] of [['violation', issues], ['review', review]]) {
+      for (const nodes of groups.values()) for (const n of nodes) console.log(JSON.stringify({ kind, ...n }));
+    }
+  }
+  if (count) process.exitCode = 1;
+}
+
+(async () => {
+  try {
+    await visit('anonymous');
+    await visit('garrick');
+    assert.equal(scans.length, 26);
+  } finally {
+    report();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

@@ -46,6 +46,7 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
    </section>;
  }
  return <section id="agenda-list" className="workspace-card desk-agenda" aria-label="Agenda entries" tabIndex={-1}>
+   <h2 className="sr-only">Agenda entries · {range}</h2>
    <div className="desk-range">{ranges.map((name,i)=><button key={name} type="button" aria-pressed={range===name} onClick={()=>{setRange(name);setLimit(40);setQuery('');}}>{name} <b>{groups[i].length}</b></button>)}</div>
    <div className="agenda-toolbar">
      <input aria-label="Filter agenda" placeholder="Client, owner or title" type="search" value={query} onChange={e=>{setLimit(40);setQuery(e.target.value);}}/>

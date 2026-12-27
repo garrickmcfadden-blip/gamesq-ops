@@ -69,15 +69,6 @@
 .desk-meeting>button:disabled,.desk-rail button:disabled {cursor:default;opacity:1}
 .desk-more {margin-top:16px}
 .signin {min-height:100dvh;display:grid;place-items:center;background:#101b40;color:#fff;padding:18px}
-.signin form {background:#fff;color:#132248;width:min(435px,100%);padding:clamp(22px,6vw,42px);border-radius:16px;box-shadow:0 22px 70px #03082040;border-top:4px solid #f75a23}
-.signin .workspace-logo img {filter:none}
-.signin-logo {display:flex;align-items:center;gap:12px;font-weight:670;letter-spacing:.06em;font-size:15px}
-.signin h1 {font-weight:660;font-size:25px;letter-spacing:-.04em;margin:30px 0 8px}
-.signin p {color:#586883;font-size:14px;line-height:1.55}
-.signin p[role=status]{margin-top:12px;color:#203459}
-.signin label {display:grid;gap:6px;font-weight:580;font-size:13px;margin:26px 0 15px}
-.signin input,.signin button {border:1px solid #ccd5e5;border-radius:8px;padding:12px 14px;font-size:16px;width:100%;font-weight:400}
-.signin button {background:#b7370c;color:#fff;font-weight:580;border:0;font-size:14px}
 @container workspace-canvas (max-width:760px) {
   .desk-meeting {grid-template-columns:91px minmax(0,1fr);padding:12px 5px}
   .desk-meeting>div {grid-column:1/-1;flex-wrap:wrap}
@@ -119,7 +110,7 @@
   .daily-brief .brief-contact>span::before {content:'Last conversation · '}
 }
 .event-block {padding-block:12px;border-bottom:1px solid #e0e7f0;font-size:14px}
-.event-block h4 {font-size:13px;font-weight:640;margin-bottom:8px}
+.event-block .entry-section-title {font-size:13px;font-weight:640;margin-bottom:8px}
 .event-block p,.event-row small {font-size:13px;color:#556781}
 .event-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .event-row span {flex:1 1 180px;min-width:0;display:grid;overflow-wrap:anywhere}

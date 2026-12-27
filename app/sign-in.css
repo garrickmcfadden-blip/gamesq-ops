@@ -1,0 +1,131 @@
+/* The public entry uses the same ink, paper and serif as the daily brief. */
+.signin.entry {
+  --entry-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  place-items: stretch;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 0;
+  background: #fcfbf7;
+  color: #10213f;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+}
+.entry-cover {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(32px, 6.5vh, 100px) 10%;
+  background: #10213f;
+  color: #fff9ea;
+}
+.entry-landscape {
+  position: absolute;
+  left: 50%;
+  top: max(19%, calc(100% - max(41.65vw, min(48.32vw, 66.65vh))));
+  transform: translateX(-50%);
+  width: max(100%, min(58vw, 80vh));
+  max-width: none;
+  height: auto;
+  z-index: -1;
+  pointer-events: none;
+}
+.entry-brand { display: flex; align-items: center; gap: 13px; font-weight: 670; letter-spacing: .11em; font-size: 16px; }
+.entry-brand .workspace-logo img { filter: brightness(0) invert(1); }
+.entry-motto {
+  margin: clamp(34px, 8.7vh, 130px) 0 0;
+  font: 400 clamp(40px, min(5.2vw, 8vh), 106px)/1.04 var(--entry-serif);
+  letter-spacing: -.051em;
+  text-wrap: balance;
+}
+.entry-motto em { color: #ffbc8c; }
+.entry-gate { display: grid; padding: 64px 10%; place-items: center; }
+.entry-gate form { width: min(100%, 414px); min-width: 0; }
+.entry-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  font-size: 12px;
+  font-weight: 680;
+  color: #99330c;
+}
+.entry-label::before { content: ""; width: 30px; height: 2px; background: #ce4a1f; }
+.entry h1 {
+  font: 500 clamp(38px, 3.9vw, 56px)/1.09 var(--entry-serif);
+  letter-spacing: -.055em;
+  margin: 20px 0 12px;
+}
+.entry-gate p { line-height: 1.55; font-size: 16px; color: #475a71; }
+.entry-gate p[role="status"] {
+  margin-top: 20px;
+  padding-left: 14px;
+  border-left: 3px solid #bc4316;
+  color: #10213f;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.entry-gate label { display: block; font-weight: 600; font-size: 14px; margin: 40px 0 9px; }
+.entry-gate input, .entry-gate button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  min-height: 54px;
+  padding: 13px 17px;
+  font-size: 16px;
+  line-height: 1.45;
+  border-radius: 8px;
+}
+.entry-gate input { border: 1px solid #79889a; background: #fff; }
+.entry-gate input::placeholder { color: #637084; opacity: 1; }
+.entry-gate button {
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  color: #fff;
+  background: #ae350d;
+  font-weight: 590;
+}
+.entry-gate button svg { flex: none; }
+.entry-gate button:hover { background: #952e0b; }
+.entry-gate button:active { background: #732608; }
+.entry-gate :is(button, input):focus-visible { outline: 3px solid #195895; outline-offset: 3px; }
+@media (max-width: 850px) and (min-height: 521px), (max-width: 660px), (max-aspect-ratio: 4/5) and (max-width: 1150px) {
+  .signin.entry { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .entry-cover { min-height: clamp(186px, 34vh, 420px); padding: clamp(24px, 4vh, 40px) 8%; }
+  .entry-brand { font-size: 13px; gap: 10px; }
+  .entry-motto { margin-top: clamp(25px, 4vh, 52px); font-size: clamp(32px, 8.7vw, 56px); }
+  .entry-landscape { width: max(120%, 36vh); left: 56%; top: calc(51% - max(39vw, 11.7vh)); }
+  .entry-cover::after {
+    position: absolute;
+    content: "";
+    inset: 0;
+    background: linear-gradient(111deg, #10213f 12%, #10213feb 36%, #10213f98 51%, transparent 71%);
+    z-index: -1;
+  }
+  .entry-gate { padding: clamp(42px, 8vh, 100px) 8%; align-items: start; }
+  .entry h1 { font-size: clamp(36px, 10vw, 50px); margin: 15px 0 9px; }
+  .entry-gate label { margin-top: 30px; }
+  .entry-gate p { font-size: 15px; }
+  .entry-gate button { font-size: 15px; }
+}
+@media (max-width: 660px) and (max-height: 660px) {
+  .entry-cover { min-height: 140px; padding-block: 17px; }
+  .entry-motto { font-size: 28px; margin-top: 13px; }
+  .entry-gate { padding-block: 25px; }
+  .entry-gate label { margin-top: 20px; }
+}
+@media (min-width: 661px) and (max-height: 520px) {
+  .entry-cover { padding: 22px 7%; }
+  .entry-motto { margin-top: 21px; font-size: min(4.8vw, 10vh); }
+  .entry-landscape { width: 100%; top: 25%; }
+  .entry-gate { padding: 24px 8%; }
+  .entry h1 { font-size: 34px; margin: 8px 0; }
+  .entry-gate p { font-size: 14px; }
+  .entry-gate label { margin-top: 14px; }
+  .entry-gate button { margin-top: 12px; font-size: 15px; }
+}
+@media (forced-colors: active) {
+  .entry-landscape, .entry-cover::after { display: none; }
+  .entry-gate button { border: 1px solid ButtonText; }
+}

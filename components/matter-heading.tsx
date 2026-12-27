@@ -34,7 +34,7 @@ export function MatterHeading({ matter, tasks, today, openTask, archive, contact
   return <>
     <div className="workspace-matter-heading file-heading">
       <div>
-        <h3 id="matter-workspace-title" tabIndex={-1}>{matter.client || matter.title}</h3>
+        <h2 id="matter-workspace-title" tabIndex={-1}>{matter.client || matter.title}</h2>
         <p>{[description,matter.stage, matter.owner || 'Unassigned',matter.archived?'Archived':''].filter(Boolean).join(' · ')}</p>
       </div>
       <div className="file-heading-actions">

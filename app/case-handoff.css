@@ -127,3 +127,6 @@
   .case-handoff { padding: 11px 12px; }
   .handoff-dialog header, .handoff-body { padding: 12px; }
 }
+.case-handoff .handoff-summary { display: grid; gap: 3px; margin-top: 6px; }
+.case-handoff .handoff-summary b { font-size: 12px; font-weight: 550; color: #52657b; }
+.case-handoff .handoff-summary span { white-space: pre-wrap; color: #11233e; }

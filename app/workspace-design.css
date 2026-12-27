@@ -153,7 +153,7 @@
 }
 .workspace-shell:where([data-view="mission"], [data-view="directory"]) .workspace-card h2 + p { color: var(--ws-muted); }
 .workspace-shell:where([data-view="mission"], [data-view="directory"]) .workspace-card :where(.text-xs) { font-size: 12px; line-height: 1.5; letter-spacing: 0; }
-.workspace-shell:where([data-view="mission"], [data-view="directory"]) .workspace-card h4 {
+.workspace-shell:where([data-view="mission"], [data-view="directory"]) .workspace-card :is(h4, .entry-section-title) {
   color: var(--ws-ink);
   font-size: 14px;
   letter-spacing: -.012em;
@@ -466,7 +466,7 @@
 .workspace-client-card .space-y-3 .flex.justify-between > :first-child { min-width: 0; flex: 1 1 175px; }
 .workspace-client-card .flex.gap-2 > button { overflow-wrap: normal; flex-shrink: 0; max-width: 100%; }
 .workspace-client-card .space-y-3 .flex.gap-2 { min-width: 0; }
-.workspace-client-card .rounded-2xl.border:has(> h4) {
+.workspace-client-card .rounded-2xl.border:has(> :is(h4, .entry-section-title)) {
   background-color: var(--ws-quiet);
   border-color: var(--ws-line);
   padding: 16px;
@@ -613,6 +613,6 @@
     min-height: 44px;
   }
   .workspace-shell:where([data-view="mission"], [data-view="directory"]) .workspace-card button { min-height: 42px; }
-  .workspace-client-card .rounded-2xl.border:has(> h4) { padding: 12px; }
+  .workspace-client-card .rounded-2xl.border:has(> :is(h4, .entry-section-title)) { padding: 12px; }
   .workspace-card .workspace-task-form, .workspace-case-fields, .workspace-workflow-fields { gap: 12px; }
 }

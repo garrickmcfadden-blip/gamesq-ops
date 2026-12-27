@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
 import Image from 'next/image';
+import { SignInLandscape } from './sign-in-landscape';
 import { supabase } from '@/lib/supabase';
 
 // Selects the appropriate workspace tools. Supabase policies still control data access.
@@ -111,15 +112,32 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading) return <div className="signin" role="status">Opening Mission Control…</div>;
 
   if (!viewer) return (
-    <main className="signin">
-      <form onSubmit={e=>{e.preventDefault();void signIn();}}>
-        <div className="signin-logo"><span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority/></span>GAMESQ, PLC</div>
-        <h1>Mission Control Sign-In</h1>
-        <p>Enter your firm email to receive a sign-in link.</p>
-        <label>Work email<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@gamesqlaw.com"/></label>
-        <button type="submit">Email me a sign-in link</button>
-        {message&&<p role="status">{message}</p>}
-      </form>
+    <main className="signin entry">
+      <div className="entry-cover">
+        <SignInLandscape />
+        <div className="entry-brand">
+          <span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority/></span>
+          GAMESQ, PLC
+        </div>
+        <p className="entry-motto">Good People<br/><em>Hire Lawyers.</em></p>
+      </div>
+      <div className="entry-gate">
+        <form onSubmit={e=>{e.preventDefault();void signIn();}}>
+          <div className="entry-label">Team sign-in</div>
+          <h1>Mission Control<span className="sr-only"> Sign-In</span></h1>
+          <p>Enter your firm email to receive a sign-in link.</p>
+          <label htmlFor="team-email">Work email</label>
+          <input id="team-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required
+            value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@gamesqlaw.com"/>
+          <button type="submit">
+            Email me a sign-in link
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 12h16m-7-7 7 7-7 7"/>
+            </svg>
+          </button>
+          {message&&<p role="status">{message}</p>}
+        </form>
+      </div>
     </main>
   );
 

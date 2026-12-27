@@ -499,7 +499,7 @@ export function MissionControl() {
         />
       ) : null}
       <aside className="workspace-sidebar" aria-label="Workspace navigation">
-        <div className="workspace-brand" aria-label="GAMESQ Mission Control">
+        <div className="workspace-brand">
           <span className="workspace-logo"><Image src="/Lettermark-RGB.png" alt="" width={84} height={84} priority /></span>
           <span><strong>GAMESQ</strong><small>Mission Control</small></span>
         </div>
@@ -724,6 +724,7 @@ export function MissionControl() {
                   <nav className="workspace-matter-nav" aria-label="Matter sections">
                     {sections.map(s=><button key={s} type="button" aria-pressed={section===s} onClick={()=>setSection(s)}>{s}{s==='Tasks'?' · '+selectedTasks.length:''}</button>)}
                   </nav>
+                  <h3 className="sr-only">{section}</h3>
                 </div>
                 {section==='Overview' && <>
                   <ClientContactSummary reviewFirst={requiresContactReview(selectedMatter,activity,today)}
@@ -732,19 +733,9 @@ export function MissionControl() {
                   <CaseHandoff matter={selectedMatter} today={today} onFollowUp={openCapture}
                     onTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
                     onHistory={()=>selectMatter(selectedMatter.id,'History')}
-                    onRecords={()=>selectMatter(selectedMatter.id,'Dates & records',undefined,'care-records')}/>
-                  {attorney&&<CareReview matter={selectedMatter} today={today}/>}
-                  <div className="workspace-case-snapshot mt-4">
-                    <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
-                    <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Crash Date</div><div className="mt-2 text-sm font-semibold text-gam-blue">{formatDateDisplay(selectedMatter.incidentDate)}</div></div>
-                    <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterName || '—'}</div></div>
-                    <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Phone</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.adjusterPhone || '—'}</div></div>
-                  </div>
-
-                <div className="grid gap-3 md:grid-cols-2 text-xs uppercase tracking-[0.18em] text-gam-blue/45">
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Statute: <span className="text-gam-blue/75">{formatDateDisplay(selectedMatter.statute)}</span></div>
-                  <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Last activity: <span className="text-gam-blue/75 normal-case tracking-normal">{selectedMatter.lastActivity}</span></div>
-                </div>
+                    onRecords={()=>selectMatter(selectedMatter.id,'Dates & records',undefined,'care-records')}>
+                    {attorney&&<CareReview matter={selectedMatter} today={today}/>}
+                  </CaseHandoff>
 
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
 
@@ -803,7 +794,7 @@ export function MissionControl() {
 
                 </>}
                 {section==='Tasks' && <>
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} id={'workspace-task-'+task.id} tabIndex={-1} aria-label={task.title} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} id={'workspace-task-'+task.id} role="group" tabIndex={-1} aria-label={task.title} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
                     <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="workspace-task-form mt-3">
 <label className="workspace-form-field workspace-field-wide"><span>Task title</span><input disabled={taskCreationBlocked} value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Task title" /></label>
 <label className="workspace-form-field workspace-field-wide"><span>Owner</span><input disabled={taskCreationBlocked} value={newTaskOwner} onChange={(e) => setNewTaskOwner(e.target.value)} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Owner" /></label>
@@ -930,7 +921,7 @@ export function MissionControl() {
 
 <Card className="workspace-calendar" title="Case events" subtitle="Only events attached to this matter appear here.">
               {(['today','upcoming','undated'] as const).map(group=><div className="event-block" key={group}>
-                <h4>{group==='today'?'Today':group==='upcoming'?'Upcoming':'Undated'}</h4>
+                <h3 className="entry-section-title">{group==='today'?'Today':group==='upcoming'?'Upcoming':'Undated'}</h3>
                 {!eventBuckets[group].length && <p>No {group==='undated'?'undated ':group==='upcoming'?'upcoming ':''}events{group==='today'?' today':''}.</p>}
                 {eventBuckets[group].map(item=><div key={item.id} className="event-row" tabIndex={-1} id={"case-event-"+item.id}>
                   <span><strong>{item.title}</strong><small>{item.time||'Date not set'} · {item.type}</small></span>
@@ -945,7 +936,7 @@ export function MissionControl() {
                 </div>)}
               </div>)}
               <fieldset disabled={savingEvent} id="event-editor" className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingEventId?'Edit event':'Add event'}</h4>
+                <h3 className="entry-section-title">{editingEventId?'Edit event':'Add event'}</h3>
                 <p className="desk-sub">Times are local. A date without a time uses 9 AM. Undated events stay in this file.</p>
                 {eventIssue&&<p role="alert">{eventIssue}</p>}
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
@@ -1011,7 +1002,7 @@ export function MissionControl() {
               
 
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
-                <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingMoneyId ? 'Edit Money Item' : 'Add Money Item'}</h4>
+                <h3 className="entry-section-title">{editingMoneyId ? 'Edit Money Item' : 'Add Money Item'}</h3>
                 <fieldset disabled={moneySave.locked} className="mt-3 grid min-w-0 gap-3">
                   <input value={moneyForm.status} onChange={(e) => setMoneyForm({ ...moneyForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
                   <input inputMode="decimal" aria-invalid={invalidAmount} value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value })} placeholder="Amount" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Amount" />
