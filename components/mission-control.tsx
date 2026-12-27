@@ -685,9 +685,10 @@ export function MissionControl() {
         </>) : activeView==='mission' ? (
 <div className="workspace-client-area">
 <Card title={panels.detail.title} subtitle={panels.detail.subtitle} className="workspace-client-card border-gam-peach/20">
-              {selectedMatter ? <div className="space-y-5">
+              {/* Recreate the entire file subtree for a new matter. Never reuse an editor across clients. */}
+              {selectedMatter ? <div key={selectedMatter.id} className="space-y-5">
                 <div className="rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
-                  <MatterHeading key={selectedMatter.id} matter={selectedMatter} tasks={selectedTasks} today={today}
+                  <MatterHeading matter={selectedMatter} tasks={selectedTasks} today={today}
                     contact={()=>selectMatter(selectedMatter.id,'Overview',undefined,'client-contact-title')}
                     openTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
                     archive={() => setConfirmAction({title:selectedMatter.archived?'Restore matter?':'Archive matter?',message:selectedMatter.client+' · '+(selectedMatter.archived?'Return this matter to the directory.':'Remove this case from the active list and hide its open tasks. Verify outstanding dates first.'),confirmLabel:selectedMatter.archived?'Restore matter':'Archive matter',action:()=>void updateMatter(selectedMatter.id,{archived:!selectedMatter.archived,archivedAt:selectedMatter.archived?undefined:new Date().toISOString()})})} />
@@ -699,11 +700,11 @@ export function MissionControl() {
                   <ClientContactSummary reviewFirst={requiresContactReview(selectedMatter,activity,today)}
                     onHistory={()=>selectMatter(selectedMatter.id,'History',undefined,'contact-timeline')} contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
 
-                  <CaseHandoff key={selectedMatter.id} matter={selectedMatter} today={today} onFollowUp={openCapture}
+                  <CaseHandoff matter={selectedMatter} today={today} onFollowUp={openCapture}
                     onTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
                     onHistory={()=>selectMatter(selectedMatter.id,'History')}
                     onRecords={()=>selectMatter(selectedMatter.id,'Dates & records',undefined,'care-records')}/>
-                  {attorney&&<CareReview key={selectedMatter.id} matter={selectedMatter} today={today}/>}
+                  {attorney&&<CareReview matter={selectedMatter} today={today}/>}
                   <div className="workspace-case-snapshot mt-4">
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Crash Date</div><div className="mt-2 text-sm font-semibold text-gam-blue">{formatDateDisplay(selectedMatter.incidentDate)}</div></div>
@@ -773,8 +774,8 @@ export function MissionControl() {
 
                 </>}
                 {section==='History' && <div className="workspace-activity">
-                  {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry key={selectedMatter.id} emailDates={recordedEmailDates(activity, selectedMatter.id)} matter={selectedMatter} today={today} onSave={createActivity}/>}
-                  <ContactTimeline key={selectedMatter.id} matter={selectedMatter} today={today} onFollowUp={openCapture}/>
+                  {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry emailDates={recordedEmailDates(activity, selectedMatter.id)} matter={selectedMatter} today={today} onSave={createActivity}/>}
+                  <ContactTimeline matter={selectedMatter} today={today} onFollowUp={openCapture}/>
                   {touchState==='unconfirmed' && <p className="brief-alert" role="alert">Activity save unconfirmed. Reload and check the history before trying again.</p>}
                   <MatterHistory matter={selectedMatter} onFollowUp={openCapture}/>
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
@@ -805,7 +806,7 @@ export function MissionControl() {
                 </button>
               </div>
 
-                  <NoteEditor key={selectedMatter.id} matter={selectedMatter} drafts={drafts} confirmDiscard={action=>setConfirmAction({
+                  <NoteEditor matter={selectedMatter} drafts={drafts} confirmDiscard={action=>setConfirmAction({
                     title:'Discard this draft?',message:'This removes the unfinished note for '+selectedMatter.client+' from this tab. Saved notes will stay in the file.',
                     confirmLabel:'Discard draft',action})}/>
 
@@ -916,7 +917,7 @@ export function MissionControl() {
 
                 </>}
                 {section==='Money' && <>
-                  {attorney&&<NetComparison key={selectedMatter.id}/>}
+                  {attorney&&<NetComparison/>}
 <Card title="Matter payments" subtitle="Track amounts, status and next steps.">
               <div className="space-y-3">
                 {money
