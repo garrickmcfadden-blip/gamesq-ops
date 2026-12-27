@@ -79,7 +79,7 @@ async function run(test,options={}){
     calls.push(call);
     if(options.intercept && await options.intercept({call,db,reply,route}))return;
     const filters=[...u.searchParams].filter(([k])=>!['order','select','limit','offset','columns','on_conflict'].includes(k));
-    const matches=row=>filters.every(([k,v])=>v.startsWith('eq.')?String(row[k])===v.slice(3):v.startsWith('in.(')&&v.slice(4,-1).split(',').includes(String(row[k])));
+    const matches=row=>filters.every(([k,v])=>v==='is.null'?row[k]==null:v.startsWith('eq.')?String(row[k])===v.slice(3):v.startsWith('in.(')&&v.slice(4,-1).split(',').includes(String(row[k])));
     let rows=db[table].filter(matches);
     if (method==='GET' && req.headers().prefer?.includes('count=exact')) {
       const total=rows.length, start=Number(u.searchParams.get('offset')||0);

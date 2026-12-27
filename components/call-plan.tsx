@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAttorneyView } from '@/components/auth-gate';
 import { localDay } from '@/lib/calendar-day';
-import { buildCallPlan, preferenceEntry, preferenceLabels, type Preference } from '@/lib/call-plan';
+import { buildCallPlan, contactCue, preferenceEntry, preferenceLabels, type Preference } from '@/lib/call-plan';
 import type { BriefRow } from '@/lib/daily-brief';
 import { historyDate } from '@/lib/matter-history';
 import { isOpenMatter } from '@/lib/open-matter';
@@ -74,7 +74,7 @@ function Plan({ row, today, onHistory, onTask }: Props) {
       <small>Saved {historyDate(preference.day)}{preference.after && ' · Verify the client’s time zone'}</small>
     </div>}
     {plan.unclear ? <div className="call-caution">Contact instructions need review. Check history before reaching out.</div>
-      : review && <div className="call-caution">Check the client’s timing and channel instructions before reaching out.</div>}
+      : review && !notes.some(n=>n.contact) && !preference && <div className="call-caution">Check the client’s timing and channel instructions before reaching out.</div>}
     {draft && <div className="call-editor">
       <strong>{matter.client} · {matter.claimNumber || matter.title}</strong>
       <label>Contact instructions
@@ -103,10 +103,13 @@ function Plan({ row, today, onHistory, onTask }: Props) {
     </div>}
     {state === 'unconfirmed' && <div role="alert">Save unconfirmed. Reload and check this matter’s history before trying again.</div>}
     <div role="status">{state === 'saved' && 'Preference saved. No contact logged.'}</div>
-    {notes.map(note => <div className="call-source" key={note.id}>
+    {notes.map(note => <div className="call-source" data-contact={note.contact} key={note.id}>
       <small>{note.contact && note.promise ? 'Contact and promise' : note.contact ? 'Check contact wording' : note.promise ? 'Promise' : 'File note'}
         {' · '}{note.day ? <time dateTime={note.day}>{historyDate(note.day)}</time> : 'Check note date'}</small>
-      <blockquote tabIndex={note.body.length > 240 ? 0 : undefined}>{note.body}</blockquote>
+      <blockquote tabIndex={note.body.length > 240 ? 0 : undefined}>{note.contact
+        ? note.body.split(/(?<=[.!?])(?=\s)|(?<=\n)/u).map((line,i)=>contactCue(line)
+          ? <mark key={i}>{line}</mark> : line)
+        : note.body}</blockquote>
     </div>)}
     {requests.map(request => <div className="call-wait" key={request.id}>
       <small>Open request · {request.waitingOn || 'Party unspecified'}</small>

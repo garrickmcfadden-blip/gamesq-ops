@@ -226,7 +226,7 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
       </div>
       {row.unansweredSince && <div className="brief-retry">
         {inbound ? <>
-          <p>{inbound.label} logged · {fmt(inbound.day)}. Check who contacted the firm before calling again.</p>
+          <p>{inbound.label} logged · {fmt(inbound.day)}. Check the entry before calling again.</p>
           <button type="button" className="brief-prefill" onClick={()=>open(matter.id,'History')}>Review contact history</button>
         </> : <p>Last attempt on {fmt(row.unansweredSince)}. No conversation recorded since.</p>}
         {retry ? <p>Return client call already scheduled for {fmt(retry)}.</p>
@@ -279,7 +279,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
       <div><p className="brief-kicker">Garrick’s brief</p>
       <h2 id="brief-heading">Who needs you today?</h2></div>
       <a className="brief-jump" href="#team-queue">
-        <span><strong>{flags}</strong> high priority</span>
+        <span><strong>{flags}</strong> overdue</span>
         <span><strong>{dueToday}</strong> due today</span>
         <span className="brief-jump-text">Team schedule ↑</span>
       </a>
@@ -342,7 +342,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
           </span>
           <span className="brief-client">
             <b>{matter.client}</b>
-            <small>{matter.stage}{title && ' · ' + title}</small>
+            <small>{matter.stage}{title && ' · ' + title}{matter.owner && ' · ' + matter.owner}</small>
           </span>
           <span className="brief-reason">
             {datedTask && datedTask!==primary && !pinned && datedTask.day!==today &&

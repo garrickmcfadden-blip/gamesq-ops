@@ -1,0 +1,48 @@
+.review-reminder, .review-reminder-status {
+  color: #344b69;
+  background: #f3f6fb;
+  border: 1px solid #d8e2ee;
+  border-radius: 9px;
+  padding: 12px 14px;
+  margin-block: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.review-reminder, .review-reminder-status .review-reminder-row {
+  display: flex;
+  gap: 7px 12px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.review-reminder > div, .review-reminder-row > div { min-width: 0; flex: 1 1 220px; }
+.review-reminder-status h3 { font-size: 15px; font-weight: 640; color: #142046; }
+.review-reminder-status .review-reminder-row { margin: 8px 0; padding-block: 9px; border-top: 1px solid #d6dfeb; }
+.review-reminder-status .review-reminder-row b { color: #102049; font-weight: 600; }
+.review-reminder-status .review-reminder-row .review-receipt { margin-top: 4px; }
+.review-reminder small, .review-reminder-status small {
+  display: block;
+  flex: 1 0 100%;
+  color: #4b5e78;
+  font-size: 12px;
+}
+.review-reminder time, .review-reminder-status time { font-variant-numeric: tabular-nums; }
+:is(.review-reminder, .review-reminder-row) .review-receipt strong { color: #883914; font-weight: 630; }
+:is(.review-reminder, .review-reminder-row)[data-state=armed] .review-receipt strong { color: #173c69; }
+:is(.review-reminder, .review-reminder-row)[data-state=delivered] .review-receipt strong { color: #1d6342; }
+.workspace-shell :is(.review-reminder, .review-reminder-status) button {
+  background: white;
+  border: 1px solid #bdccde;
+  border-radius: 7px;
+  color: #163e70;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.workspace-shell :is(.review-reminder, .review-reminder-status) button:hover { border-color: #2b5786; background: #e9f0fa; }
+@media (max-width: 600px) {
+  .workspace-shell :is(.review-reminder, .review-reminder-status) button { width: 100%; min-height: 44px; }
+}

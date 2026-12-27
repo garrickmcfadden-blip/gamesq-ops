@@ -1,5 +1,10 @@
 'use client';
 
+import { ReviewLayer, ResponseReview, ReviewNotice } from '@/components/response-review';
+import { ReminderStatus } from '@/components/review-reminders';
+import { EntryWarning, SaveGuard, amountHelp, useEntrySave } from '@/components/save-guard';
+import { parseMoneyAmount } from '@/lib/create-verified';
+import { useLeaveWarning } from '@/lib/use-guarded-rows';
 import { Commitments } from '@/components/commitments';
 import { ContactTimeline } from '@/components/contact-timeline';
 import { requiresContactReview } from '@/lib/call-plan';
@@ -150,7 +155,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState, pendingWrites } = useMissionControl();
 
   const [activeView, setActiveView] = useState<View>('queue');
   const [section,setSection] = useState<Section>('Overview');
@@ -177,12 +182,18 @@ export function MissionControl() {
   const [queueTaskTitle, setQueueTaskTitle] = useState('');
   const [queueTaskOwner, setQueueTaskOwner] = useState('Garrick');
   const [queueTaskDue, setQueueTaskDue] = useState('');
+  const [queueTaskTime,setQueueTaskTime]=useState('');
+  const [valueDraft,setValueDraft]=useState<string>();
+  const contactSave=useEntrySave(),waitingSave=useEntrySave(),moneySave=useEntrySave();
   const [matterForm, setMatterForm] = useState<{ title: string; client: string; stage: Stage; priority: Matter['priority']; status: string; owner: string; nextAction: string; blocker: string; projectedValue: string; incidentDate: string; statute: string; claimNumber: string; adjusterName: string; adjusterPhone: string; }>({ title: '', client: '', stage: 'Intake', priority: 'medium', status: '', owner: 'Garrick', nextAction: '', blocker: '', projectedValue: '', incidentDate: '', statute: '', claimNumber: '', adjusterName: '', adjusterPhone: '' });
   const [contactForm, setContactForm] = useState({ name: '', role: 'client' as Contact['role'], phone: '', email: '' });
   const [waitingForm, setWaitingForm] = useState({ subject: '', waitingOn: '', age: '', next: '' });
   const [activityForm, setActivityForm] = useState({ type: 'note' as ActivityItem['type'], summary: '' });
   const [moneyForm, setMoneyForm] = useState({ status: '', amount: '', next: '' });
   const drafts = useNoteDrafts();
+  const invalidAmount=parseMoneyAmount(moneyForm.amount)===undefined;
+  const invalidProjection=parseMoneyAmount(valueDraft)===undefined;
+  const invalidIntake=parseMoneyAmount(matterForm.projectedValue)===undefined;
   const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: '', time: '' });
   const [savingEvent,setSavingEvent]=useState(false);
   const [eventIssue,setEventIssue]=useState('');
@@ -192,7 +203,15 @@ export function MissionControl() {
   const [showArchived, setShowArchived] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string; message: string; action: () => void; confirmLabel?:string } | null>(null);
   const requestMatterFocus = useMatterDestinationFocus(activeView);
+  const clearContact=()=>setContactForm({name:'',role:'client',phone:'',email:''});
+  const clearMoney=()=>{setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});};
+  const clearWaiting=()=>{setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});};
+  const unsavedForms=!!(newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
+    editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean)||valueDraft!==undefined);
+  const unsavedElsewhere=!!(queueTaskTitle||matterForm.client||matterForm.title||savingIntake||savingEvent);
+  useLeaveWarning(unsavedForms||unsavedElsewhere);
   const waitingEditor = useWaitingEditorCancel(editingWaitingId, () => {
+    if(waitingSave.locked)return;
     setEditingWaitingId(null);
     setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' });
   });
@@ -290,7 +309,7 @@ export function MissionControl() {
   const kpis = useMemo(() => buildKpis(filteredMatters, tasks, milestones, today, activity, thresholds.staleMatterDays), [filteredMatters, tasks, milestones, today, activity, thresholds.staleMatterDays]);
   const sourceKpis = useMemo(() => buildSourceKpis(filteredMatters, milestones, today), [filteredMatters, milestones, today]);
   const warnings = useMemo(() => buildWarnings(filteredMatters, tasks, milestones, thresholds, today), [filteredMatters, tasks, milestones, thresholds, today]);
-  const selectedMatter = filteredMatters.find((matter) => matter.id === selectedMatterId) ?? matters.find((matter) => matter.id === selectedMatterId) ?? filteredMatters[0] ?? matters[0];
+  const selectedMatter = matters.find(matter => matter.id === selectedMatterId);
   const selectedMilestone = milestones.find((m) => m.matterId === selectedMatter?.id);
   const selectedTiming = selectedMatter ? matterTiming(selectedMatter, selectedMilestone, today) : [];
   const selectedLitigationDeadlines = buildLitigationDeadlines(selectedMilestone, today);
@@ -367,7 +386,7 @@ export function MissionControl() {
     if(!queueTaskTitle.trim()) {
       setQueueTaskMatterId(id && openIds.has(id)?id:'');
       setQueueTaskOwner('Garrick');
-      setQueueTaskDue('');
+      setQueueTaskDue('');setQueueTaskTime('');
     }
     setCaptureError(false);
     setCaptureNotice('');
@@ -379,7 +398,8 @@ export function MissionControl() {
     const change=()=>{
       if(matterId!==selectedMatter?.id) {
         setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
-        setContactForm({name:'',role:'client',phone:'',email:''});
+        contactSave.reset();waitingSave.reset();moneySave.reset();setValueDraft(undefined);
+        clearContact();
         setActivityForm({type:'note',summary:''});setEventIssue('');setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
@@ -388,10 +408,8 @@ export function MissionControl() {
       setSelectedMatterId(matterId);setActiveView('mission');
       if (!taskId && !focus) requestAnimationFrame(()=>window.scrollTo(0,0));
     };
-    const draft=newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
-      editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean);
-    if(draft && matterId!==selectedMatter?.id) {
-      setConfirmAction({title:'Switch matters?',confirmLabel:'Discard draft and switch',message:'This will discard unsaved forms for '+selectedMatter?.client+'. Unfinished matter notes will stay in this tab.',action:change});
+    if(unsavedForms && matterId!==selectedMatter?.id) {
+      setConfirmAction({title:'Switch matters?',confirmLabel:'Discard draft and switch',message:'This will discard unsaved forms for '+(selectedMatter?.client || 'the unavailable file')+'. Unfinished matter notes will stay in this tab.',action:change});
     }else change();
   }
 
@@ -408,12 +426,12 @@ export function MissionControl() {
   async function submitQueueTask() {
     const matterId = captureId;
     if (!matterId || !queueTaskTitle.trim() || captureMismatch) return;
-    const due = queueTaskDue ? `${queueTaskDue}T09:00:00` : 'No due date';
+    const due = queueTaskDue ? queueTaskDue+'T'+(queueTaskTime||'09:00')+':00' : 'No due date';
 
     setCaptureError(false);
     if (await createTask({ matterId, title: queueTaskTitle.trim(), owner: queueTaskOwner || 'Garrick', due, priority: 'medium', status: 'open' }, 'queue')) {
       setCaptureNotice('Task saved for '+queueTaskOwner+' · '+openMatters.find(m=>m.id===matterId)?.client);
-      setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');capture.current?.close();
+      setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');setQueueTaskTime('');capture.current?.close();
     }else setCaptureError(true);
   }
 
@@ -429,7 +447,7 @@ export function MissionControl() {
 
   async function submitMatter() {
     if (!matterForm.title.trim() || !matterForm.client.trim()) return;
-    if (savingIntake || unconfirmedIntake) return;
+    if (savingIntake || unconfirmedIntake || invalidIntake) return;
     setSavingIntake(true);
     const created = await createMatter(matterForm);
     setSavingIntake(false);
@@ -468,7 +486,7 @@ export function MissionControl() {
   }
 
   return (
-    <main className="workspace-shell" data-view={activeView}>
+    <ReviewLayer><main className="workspace-shell" data-view={activeView}>
       <a href="#workspace-content" className="workspace-skip">Skip to workspace</a>
       {confirmAction ? (
         <ConfirmationDialog
@@ -491,8 +509,8 @@ export function MissionControl() {
           </button>)}
         </nav>
         <div className="workspace-sidebar-footer"><span>GAMESQ, PLC</span><p>Good People Hire Lawyers.<br/>Be Fair to Yourself.</p></div>
-        <div className="workspace-account"><span>{attorney?'Garrick':'Doug'}</span><button onClick={()=>drafts.hasDrafts
-          ? setConfirmAction({title:'Leave unfinished notes?',message:'Signing out will clear all drafts in this tab. Cancel to finish them first.',confirmLabel:'Sign out and clear drafts',action:signOut})
+        <div className="workspace-account"><span>{attorney?'Garrick':'Doug'}</span><button onClick={()=>drafts.hasDrafts||unsavedForms||unsavedElsewhere||pendingWrites
+          ? setConfirmAction({title:drafts.hasDrafts?'Leave unfinished notes?':'Leave unfinished edits?',message:'Signing out will clear all drafts and any unconfirmed changes in this tab. Cancel to finish them first.',confirmLabel:'Sign out and clear drafts',action:signOut})
           : void signOut()}>Sign out</button></div>
       </aside>
       <dialog className="desk-dialog desk-capture" ref={capture} aria-label="New task">
@@ -503,12 +521,17 @@ export function MissionControl() {
          <label>Matter<select disabled={captureMismatch||taskCreationBlocked} value={captureId} onChange={(e) => setQueueTaskMatterId(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task matter"><option value="">Choose matter</option>{openMatters.map((matter) => <option key={matter.id} value={matter.id}>{matter.client} — {matter.title}</option>)}</select></label>
          <label>Next action<input disabled={taskCreationBlocked} value={queueTaskTitle} onChange={(e) => setQueueTaskTitle(e.target.value)} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" /></label>
          <label>Owner<select disabled={taskCreationBlocked} value={queueTaskOwner} onChange={(e) => setQueueTaskOwner(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task owner"><option>Garrick</option><option>Doug</option></select></label>
-         <label>Due date<input disabled={taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => setQueueTaskDue(e.target.value)} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" /></label>
+         <label>Due date<input disabled={taskCreationBlocked} type="date" value={queueTaskDue} onChange={(e) => {setQueueTaskDue(e.target.value);if(!e.target.value)setQueueTaskTime('');}} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Task due date" /></label>
+         {queueTaskDue&&<>
+           <label>Due time<input disabled={taskCreationBlocked} type="time" aria-label="Task due time" value={queueTaskTime}
+             onChange={e=>setQueueTaskTime(e.target.value)}/></label>
+           <span className="task-time-hint">{queueTaskTime?'Local time':'Defaults to 9 AM'} · {Intl.DateTimeFormat().resolvedOptions().timeZone}</span>
+         </>}
                 <button disabled={captureMismatch || taskCreationBlocked || !captureId || !queueTaskTitle.trim()} type="submit" className="rounded-xl bg-gam-orange px-5 py-2 text-sm font-semibold text-white">Add Task</button>
 
         </form>
         {(captureError || taskCreationBlocked) && <p role="status">{taskSaves.busy?'Checking task…':'Save unavailable. Close to check task status before retrying.'}</p>}
-        {queueTaskTitle&&<button type="button" className="desk-clear" disabled={taskCreationBlocked} onClick={()=>{setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');}}>Clear draft</button>}
+        {queueTaskTitle&&<button type="button" className="desk-clear" disabled={taskCreationBlocked} onClick={()=>{setCaptureMismatch(false);setQueueTaskTitle('');setQueueTaskMatterId('');setQueueTaskDue('');setQueueTaskTime('');}}>Clear draft</button>}
       </dialog>
       <div id="workspace-content" className="workspace-content flex flex-col gap-6" tabIndex={-1}>
         <header className="workspace-header">
@@ -527,6 +550,8 @@ export function MissionControl() {
           open={id=>selectMatter(id,'History',undefined,'matter-note-editor')}/>
         {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
         <SaveStatusBanner status={saveStatus} />
+        <SaveGuard/>
+        <ReviewNotice/>
         {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
           <section className="workspace-card" aria-label="Task save status" role="status">
             <p>{taskSaves.error || (!taskSaves.ready ? 'Checking task save availability…' : taskSaves.busy ? 'Task save or read is pending. Task actions are temporarily unavailable.' : 'A task save needs confirmation. Read it again before another task attempt.')}</p>
@@ -535,7 +560,7 @@ export function MissionControl() {
           </section>
         ) : null}
 
-        <div hidden={activeView!=='agenda'}><AgendaAlerts today={today} visible={activeView==='agenda'}/></div>
+
         {activeView === 'queue' ? (
           <div className="space-y-6">
             <div id="team-queue" tabIndex={-1}><Commitments today={today} open={selectMatter} blocked={taskActionBlocked} agenda={()=>go('agenda')}/></div>
@@ -546,7 +571,7 @@ export function MissionControl() {
                 selectMatter(id,'History',undefined,'contact-timeline');
               } else selectMatter(id,destination);
             }}
-              flags={queueRiskWarnings.length + queueOverdueTasks.length}
+              flags={queueOverdueTasks.length}
               dueToday={queueTodayTasks.length + queueTodayEvents.length} />}
 
             <Agenda today={today} open={selectMatter} add={openCapture} compact/>
@@ -656,14 +681,15 @@ export function MissionControl() {
               <input value={matterForm.status} onChange={(e) => setMatterForm({ ...matterForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
               <input value={matterForm.nextAction} onChange={(e) => setMatterForm({ ...matterForm, nextAction: e.target.value })} placeholder="Next action" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next action" />
               <input value={matterForm.blocker} onChange={(e) => setMatterForm({ ...matterForm, blocker: e.target.value })} placeholder="Blocker" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Blocker" />
-              <input value={matterForm.projectedValue} onChange={(e) => setMatterForm({ ...matterForm, projectedValue: e.target.value })} placeholder="Projected value" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Projected value" />
+              <input aria-invalid={invalidIntake} inputMode="decimal" value={matterForm.projectedValue} onChange={(e) => setMatterForm({ ...matterForm, projectedValue: e.target.value })} placeholder="Projected value" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Projected value" />
               <input value={matterForm.claimNumber} onChange={(e) => setMatterForm({ ...matterForm, claimNumber: e.target.value })} placeholder="Claim number" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Claim number" />
               <input value={matterForm.adjusterName} onChange={(e) => setMatterForm({ ...matterForm, adjusterName: e.target.value })} placeholder="Adjuster name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster name" />
               <input value={matterForm.adjusterPhone} onChange={(e) => setMatterForm({ ...matterForm, adjusterPhone: e.target.value })} placeholder="Adjuster phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Adjuster phone" />
               <input type="date" value={matterForm.incidentDate} onChange={(e) => setMatterForm({ ...matterForm, incidentDate: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Incident date" />
               <input type="date" value={matterForm.statute} onChange={(e) => setMatterForm({ ...matterForm, statute: e.target.value })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Statute date" />
               {unconfirmedIntake&&<p role="alert">Creation unconfirmed. Check the directory before retrying. <button type="button" onClick={()=>setUnconfirmedIntake(false)}>I checked the directory</button></p>}
-              <button disabled={savingIntake||unconfirmedIntake} onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
+               {invalidIntake&&<p className="amount-warning" role="alert">{amountHelp}</p>}
+              <button disabled={savingIntake||unconfirmedIntake||invalidIntake} onClick={submitMatter} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Create Matter</button>
             </fieldset>
           </Card>
 ) : null}
@@ -717,9 +743,9 @@ export function MissionControl() {
                   <div className="rounded-xl border border-gam-blue/10 bg-white/70 p-3">Last activity: <span className="text-gam-blue/75 normal-case tracking-normal">{selectedMatter.lastActivity}</span></div>
                 </div>
 
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
 
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button disabled={waitingSave.locked} onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button disabled={waitingSave.locked||editingWaitingId===item.id} onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
 
               {selectedMoney ? (
                 <div className="mt-5 rounded-2xl border border-gam-peach/20 bg-gam-orange/5 p-4">
@@ -748,19 +774,33 @@ export function MissionControl() {
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Name</div><input value={selectedMatter.adjusterName ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { adjusterName: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Assigned adjuster" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Adjuster Phone</div><input value={selectedMatter.adjusterPhone ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { adjusterPhone: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Direct line" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Statute</div><input type="date" value={selectedMatter.statute || ''} onChange={(e) => updateMatter(selectedMatter.id, { statute: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Projected Value</div><input value={selectedMatter.value.replace(/[$,]/g, '')} onChange={(e) => updateMatter(selectedMatter.id, { value: `$${e.target.value}` })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
+                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Projected Value</div><input value={valueDraft??selectedMatter.value.replace(/[$,]/g, '')}
+                      onChange={e=>setValueDraft(e.target.value)} aria-invalid={invalidProjection} inputMode="decimal"
+                      onKeyDown={e=>{if(e.key==='Escape')setValueDraft(undefined);if(e.key==='Enter')e.currentTarget.blur();}}
+                      onBlur={()=>{
+                        if(valueDraft===undefined||invalidProjection)return;
+                        const amount=parseMoneyAmount(valueDraft);
+                        void updateMatter(selectedMatter.id,{value:amount==null?'':amount.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:Number.isInteger(amount)?0:2})});
+                        setValueDraft(undefined);
+                      }} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" />
+                      {invalidProjection&&<span className="amount-warning block" role="alert">Not saved. {amountHelp}</span>}</label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Type</div><input value={selectedMatter.sourceType ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceType: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Referral / YouTube / Search" /></label>
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Source Detail</div><input value={selectedMatter.sourceDetail ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { sourceDetail: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Former client / Google Maps / etc." /></label>
                     <label className="workspace-field-wide rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.2em] text-gam-blue/45">Campaign</div><input value={selectedMatter.campaign ?? ''} onChange={(e) => updateMatter(selectedMatter.id, { campaign: e.target.value })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" placeholder="Campaign or content source" /></label>
                   </div>
 
-                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><div className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></div><button onClick={() => { if (selectedMatter && contactForm.name.trim()) { createContact({ matterId: selectedMatter.id, ...contactForm }); setContactForm({ name: '', role: 'client', phone: '', email: '' }); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Contact</button></div>
+                    <div id="matter-add-contact" tabIndex={-1} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Contact</h4><fieldset disabled={contactSave.locked} className="workspace-workflow-fields mt-3"><input value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} placeholder="Name" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Name" /><select value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value as Contact['role'] })} className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Contact role"><option value="client">client</option><option value="adjuster">adjuster</option><option value="provider">provider</option><option value="defense_counsel">defense counsel</option><option value="court">court</option><option value="witness">witness</option><option value="other">other</option></select><input value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} placeholder="Phone" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Phone" /><input value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} placeholder="Email" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Email" /></fieldset>
+                      <EntryWarning entry={contactSave} clear={clearContact}/>
+                      <button disabled={contactSave.busy||!contactForm.name.trim()} onClick={()=>void contactSave.submit(
+                        id=>createContact({id,matterId:selectedMatter.id,...contactForm}),clearContact
+                      )} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">
+                        {contactSave.busy?'Saving contact…':contactSave.failed?'Retry contact':'Add Contact'}</button></div>
 
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Contacts</h4><div className="mt-3 space-y-3">{selectedContacts.map((contact) => <div key={contact.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><p className="text-sm font-semibold text-gam-blue">{contact.name}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{contact.role.replace('_', ' ')}</p>{(contact.phone || contact.email) ? <p className="mt-2 text-sm text-gam-blue/65">{contact.phone ?? contact.email}</p> : null}</div>)}</div></div>
 
                 </>}
                 {section==='Tasks' && <>
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} id={'workspace-task-'+task.id} tabIndex={-1} aria-label={task.title} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task.id)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Open Tasks</h4><div className="mt-3 space-y-3">{selectedTasks.length ? selectedTasks.map((task) => <div key={task.id} id={'workspace-task-'+task.id} tabIndex={-1} aria-label={task.title} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs uppercase tracking-[0.18em] text-gam-blue/45">{task.owner} • {formatTaskDue(task.due)}</p></div><div className="flex gap-2">{task.status !== 'done' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-emerald-300">Done</button> : null}{task.status === 'open' ? <button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'in_progress')} className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-sky-200">Start</button> : null}<button disabled={taskActionBlocked(task.id)} onClick={() => { askConfirm('Delete task?', 'This task will be removed from the selected matter.', () => void deleteTask(task)); }} className="rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">No open tasks attached to this matter yet.</p>}</div></div>
                     <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Quick Add Task</h4><div className="workspace-task-form mt-3">
 <label className="workspace-form-field workspace-field-wide"><span>Task title</span><input disabled={taskCreationBlocked} value={newTaskTitle} onChange={(e) => setNewTaskTitle(e.target.value)} placeholder="Task title" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Task title" /></label>
 <label className="workspace-form-field workspace-field-wide"><span>Owner</span><input disabled={taskCreationBlocked} value={newTaskOwner} onChange={(e) => setNewTaskOwner(e.target.value)} placeholder="Owner" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none placeholder:text-gam-blue/35" aria-label="Owner" /></label>
@@ -769,8 +809,16 @@ export function MissionControl() {
 <button disabled={taskCreationBlocked} onClick={submitTask} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white transition hover:brightness-110">Add</button>
 </div></div>
 
-                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
-                    <div onKeyDown={waitingEditor.onKeyDown} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingWaitingId ? 'Edit Waiting Item' : 'Add Waiting Item'}</h4><div className="workspace-workflow-fields mt-3"><input ref={waitingEditor.subjectRef} value={waitingForm.subject} onChange={(e) => setWaitingForm({ ...waitingForm, subject: e.target.value })} placeholder="Subject" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Subject" /><input value={waitingForm.waitingOn} onChange={(e) => setWaitingForm({ ...waitingForm, waitingOn: e.target.value })} placeholder="Waiting on" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Waiting on" /><input value={waitingForm.age} onChange={(e) => setWaitingForm({ ...waitingForm, age: e.target.value })} placeholder="Age label" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Age label" /><input value={waitingForm.next} onChange={(e) => setWaitingForm({ ...waitingForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" /></div><div className="mt-3 flex gap-2"><button onClick={() => { if (selectedMatter && waitingForm.subject.trim()) { if (editingWaitingId) { updateWaitingItem(editingWaitingId, waitingForm); setEditingWaitingId(null); } else { createWaitingItem({ matterId: selectedMatter.id, ...waitingForm }); } setWaitingForm({ subject: '', waitingOn: '', age: '', next: '' }); }}} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">{editingWaitingId ? 'Save Waiting Item' : 'Add Waiting Item'}</button>{editingWaitingId ? <button onClick={waitingEditor.cancel} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button> : null}</div></div>
+                    <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Waiting On</h4><div className="mt-3 space-y-3">{selectedWaiting.length ? selectedWaiting.map((item) => <div key={item.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><p className="mt-1 text-sm text-gam-blue/65">Waiting on {item.waitingOn}</p><p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Age {item.age} • Next {item.next}</p></div><div className="flex gap-2"><button disabled={waitingSave.locked} onClick={(event) => { waitingEditor.openerRef.current = event.currentTarget; setEditingWaitingId(item.id); setWaitingForm({ subject: item.subject, waitingOn: item.waitingOn, age: item.age, next: item.next }); }} className="rounded-xl border border-sky-400/30 bg-sky-400/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-sky-200">Edit</button><button disabled={waitingSave.locked||editingWaitingId===item.id} onClick={() => { askConfirm('Delete waiting item?', 'This waiting item will be removed from the selected matter.', () => void deleteWaitingItem(item.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div></div>) : <p className="text-sm text-gam-blue/55">Nothing outstanding.</p>}</div></div>
+                    <div onKeyDown={waitingEditor.onKeyDown} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingWaitingId ? 'Edit Waiting Item' : 'Add Waiting Item'}</h4><fieldset disabled={waitingSave.locked} className="workspace-workflow-fields mt-3"><input ref={waitingEditor.subjectRef} value={waitingForm.subject} onChange={(e) => setWaitingForm({ ...waitingForm, subject: e.target.value })} placeholder="Subject" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Subject" /><input value={waitingForm.waitingOn} onChange={(e) => setWaitingForm({ ...waitingForm, waitingOn: e.target.value })} placeholder="Waiting on" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Waiting on" /><input value={waitingForm.age} onChange={(e) => setWaitingForm({ ...waitingForm, age: e.target.value })} placeholder="Age label" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Age label" /><input value={waitingForm.next} onChange={(e) => setWaitingForm({ ...waitingForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" /></fieldset>
+                      <EntryWarning entry={waitingSave} clear={clearWaiting}/>
+                      <div className="mt-3 flex gap-2">
+                        <button disabled={waitingSave.busy||!waitingForm.subject.trim()} onClick={()=>void waitingSave.submit(
+                          id=>editingWaitingId?updateWaitingItem(editingWaitingId,waitingForm):createWaitingItem({id,matterId:selectedMatter.id,...waitingForm}),clearWaiting
+                        )} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">
+                          {waitingSave.busy?'Saving…':waitingSave.failed?'Retry waiting item':editingWaitingId?'Save Waiting Item':'Add Waiting Item'}</button>
+                        {editingWaitingId&&!waitingSave.locked&&<button onClick={waitingEditor.cancel} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button>}
+                      </div></div>
 
                 </>}
                 {section==='History' && <div className="workspace-activity">
@@ -814,6 +862,7 @@ export function MissionControl() {
 
                 </div>}
                 {section==='Dates & records' && <>
+                {attorney && <ResponseReview matter={selectedMatter} response={selectedMilestone?.discoveryResponsesDueAt}/>}
                 <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                   <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Milestones</h4>
 
@@ -843,7 +892,7 @@ export function MissionControl() {
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Defendant Answer Received</div><input type="date" value={selectedMilestone?.defendantAnswerReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { defendantAnswerReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Disclosure Statement Sent</div><input type="date" value={selectedMilestone?.disclosureStatementSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { disclosureStatementSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">First Discovery Sent</div><input type="date" value={selectedMilestone?.firstDiscoverySentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { firstDiscoverySentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Discovery Responses Due</div><input type="date" value={selectedMilestone?.discoveryResponsesDueAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { discoveryResponsesDueAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
+                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Discovery Responses Due</div>{attorney && selectedMilestone?.discoveryResponsesDueAt && <span className="text-xs text-slate-600">Editing here changes only the response. For a related task, use Move dates together above when available.</span>}<input aria-label="Discovery Responses Due" type="date" value={selectedMilestone?.discoveryResponsesDueAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { discoveryResponsesDueAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Depositions Completed</div><input type="date" value={selectedMilestone?.depositionsCompletedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { depositionsCompletedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Mediation Scheduled</div><input type="date" value={selectedMilestone?.mediationScheduledAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { mediationScheduledAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Mediation Completed</div><input type="date" value={selectedMilestone?.mediationCompletedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { mediationCompletedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -880,7 +929,7 @@ export function MissionControl() {
               {(['today','upcoming','undated'] as const).map(group=><div className="event-block" key={group}>
                 <h4>{group==='today'?'Today':group==='upcoming'?'Upcoming':'Undated'}</h4>
                 {!eventBuckets[group].length && <p>No {group==='undated'?'undated ':group==='upcoming'?'upcoming ':''}events{group==='today'?' today':''}.</p>}
-                {eventBuckets[group].map(item=><div key={item.id} className="event-row">
+                {eventBuckets[group].map(item=><div key={item.id} className="event-row" tabIndex={-1} id={"case-event-"+item.id}>
                   <span><strong>{item.title}</strong><small>{item.time||'Date not set'} · {item.type}</small></span>
                   <button disabled={savingEvent} onClick={()=>{
                     setEventIssue('');setEditingEventId(item.id);setEventForm(editEventFormValue(item));
@@ -935,7 +984,7 @@ export function MissionControl() {
                         <p className="mt-2 text-sm text-gam-blue/65">{row.status}</p>
                         <p className="mt-3 text-xs uppercase tracking-[0.18em] text-gam-blue/45">Next: {row.next}</p>
                       </button>
-                      <button
+                      <button disabled={moneySave.locked}
                         onClick={() => {
                           setEditingMoneyId(row.id);
                           setMoneyForm({ status: row.status, amount: row.amount.replace(/[$,]/g, ''), next: row.next });
@@ -944,7 +993,7 @@ export function MissionControl() {
                       >
                         Edit
                       </button>
-                      <button
+                      <button disabled={moneySave.locked||editingMoneyId===row.id}
                         onClick={() => {
                           askConfirm('Delete money item?', 'This money item will be removed from Money Radar.', () => void deleteMoneyItem(row.id));
                         }}
@@ -960,45 +1009,31 @@ export function MissionControl() {
 
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                 <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">{editingMoneyId ? 'Edit Money Item' : 'Add Money Item'}</h4>
-                <div className="mt-3 grid gap-3">
+                <fieldset disabled={moneySave.locked} className="mt-3 grid min-w-0 gap-3">
                   <input value={moneyForm.status} onChange={(e) => setMoneyForm({ ...moneyForm, status: e.target.value })} placeholder="Status" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Status" />
-                  <input value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value })} placeholder="Amount" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Amount" />
+                  <input inputMode="decimal" aria-invalid={invalidAmount} value={moneyForm.amount} onChange={(e) => setMoneyForm({ ...moneyForm, amount: e.target.value })} placeholder="Amount" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Amount" />
                   <input value={moneyForm.next} onChange={(e) => setMoneyForm({ ...moneyForm, next: e.target.value })} placeholder="Next step" className="rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Next step" />
-                </div>
+                </fieldset>
+                {invalidAmount&&<p role="alert" className="amount-warning">{amountHelp}</p>}
+                <EntryWarning entry={moneySave} clear={clearMoney}/>
                 <div className="mt-3 flex gap-2">
-                  <button
-                    onClick={() => {
-                      if (selectedMatter && moneyForm.status.trim()) {
-                        if (editingMoneyId) {
-                          updateMoneyItem(editingMoneyId, moneyForm);
-                          setEditingMoneyId(null);
-                        } else {
-                          createMoneyItem({ matterId: selectedMatter.id, ...moneyForm });
-                        }
-                        setMoneyForm({ status: '', amount: '', next: '' });
-                      }
-                    }}
-                    className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    {editingMoneyId ? 'Save Money Item' : 'Add Money Item'}
+                  <button disabled={moneySave.busy||invalidAmount||!moneyForm.status.trim()}
+                    onClick={()=>void moneySave.submit(
+                      id=>editingMoneyId?updateMoneyItem(editingMoneyId,moneyForm):createMoneyItem({id,matterId:selectedMatter.id,...moneyForm}),clearMoney
+                    )} className="rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">
+                    {moneySave.busy?'Saving…':moneySave.failed?'Retry money item':editingMoneyId?'Save Money Item':'Add Money Item'}
                   </button>
-                  {editingMoneyId ? (
-                    <button
-                      onClick={() => {
-                        setEditingMoneyId(null);
-                        setMoneyForm({ status: '', amount: '', next: '' });
-                      }}
-                      className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70"
-                    >
-                      Cancel
-                    </button>
-                  ) : null}
+                  {editingMoneyId&&!moneySave.locked&&<button onClick={clearMoney} className="rounded-xl border border-gam-blue/10 bg-white/70 px-4 py-2 text-sm text-gam-blue/70">Cancel</button>}
                 </div>
               </div>
             </Card>
 
                 </>}
-              </div> : <p>Choose a file from Matters to begin.</p>}
+              </div> : <div className="p-4">
+                {selectedMatterId ? <p role="alert">This file is unavailable. Its forms are paused. Check access or choose another matter.</p> :
+                  <p>Choose a file from Matters to begin.</p>}
+                <button type="button" className="mt-3 rounded-xl border px-4 py-3" onClick={()=>go('directory')}>Browse matters</button>
+              </div>}
             </Card>
           </div>
         ) : (
@@ -1081,7 +1116,11 @@ export function MissionControl() {
 </section>
           </>
         )}
+        <div id="agenda-reminders" tabIndex={-1} hidden={activeView!=='agenda'}>
+          {activeView==='agenda' && <ReminderStatus/>}
+          <AgendaAlerts today={today} visible={activeView==='agenda'}/>
+        </div>
       </div>
-    </main>
+    </main></ReviewLayer>
   );
 }

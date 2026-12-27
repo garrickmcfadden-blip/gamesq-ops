@@ -1,0 +1,25 @@
+.workspace-shell .write-recovery,.workspace-shell .entry-warning,.workspace-shell .amount-warning{
+  border:1px solid #e9b693;background:#fff6ec;color:#742e15;border-radius:12px;padding:14px 16px;
+  font-size:14px;line-height:1.5;overflow-wrap:anywhere
+}
+.workspace-shell .entry-warning,.workspace-shell .amount-warning{margin:10px 0}
+.workspace-shell .write-recovery,.workspace-shell .write-indicator{
+  position:fixed;bottom:24px;right:24px;z-index:70;max-width:min(400px,calc(100vw - 32px));
+  box-shadow:0 12px 42px #14234321,0 1px 4px #14234315
+}
+.workspace-shell .write-recovery{max-height:40dvh;overflow:auto}
+.workspace-shell .write-indicator{background:#172f4d;color:white;padding:10px 16px;border-radius:9px;font-size:14px;pointer-events:none}
+.workspace-shell .write-recovery>div:not(:first-child){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:8px}
+.workspace-shell :is(.write-recovery,.entry-warning) button{
+  display:inline-flex;align-items:center;border:1px solid #d7b090;background:white;
+  color:#763019;min-height:44px;border-radius:8px;padding:8px 14px;font-size:14px;font-weight:620;margin-top:6px
+}
+.workspace-shell input[aria-invalid=true]{border-color:#a93510!important;outline:1px solid #a93510}
+.workspace-shell fieldset.workspace-workflow-fields{min-width:0}
+.workspace-shell fieldset:disabled input,.workspace-shell fieldset:disabled select{opacity:.8}
+.desk-capture-form .task-time-hint{align-self:center;color:#506075;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+@media(max-width:760px){
+  .workspace-shell .write-recovery,.workspace-shell .write-indicator{bottom:calc(76px + env(safe-area-inset-bottom));right:16px}
+}
+@media print{.workspace-shell .write-recovery,.workspace-shell .write-indicator{display:none}}
+.workspace-shell .write-indicator.saved{background:#12503f}

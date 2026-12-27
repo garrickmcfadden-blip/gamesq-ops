@@ -1,6 +1,9 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useAutosave, useGuardedRows, useLeaveWarning } from './use-guarded-rows';
+import { useReviewMoves } from './use-review-moves';
+import type { ReviewPair } from './review-shift';
 import { localDay } from './calendar-day';
 import { touchLabels, touchText, isOpenMatter, type TouchKind } from './daily-brief';
 import { useAttorneyView } from '@/components/auth-gate';
@@ -29,6 +32,15 @@ interface MissionControlContextValue {
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
   createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<boolean>;
   taskSaves: TaskSaveView;
+  applyTeamTasks: (expected:Task[], fresh:Task[])=>boolean;
+  pendingWrites: boolean;
+  confirmedEdit?:string;
+  failedMatters: string[];
+  failedMilestones: string[];
+  retrySave: (id:string,kind:'matter'|'milestone')=>void;
+  refreshIssue: boolean;
+  retryRefresh: ()=>Promise<void>;
+  reviewMoves: ReturnType<typeof useReviewMoves>;
   recoverTaskSave: (id: string) => Promise<boolean>;
   createMatter: (input: {
     title: string;
@@ -46,20 +58,20 @@ interface MissionControlContextValue {
     adjusterName?: string;
     adjusterPhone?: string;
   }) => Promise<boolean>;
-  createContact: (input: { matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) => Promise<void>;
-  createWaitingItem: (input: { matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) => Promise<void>;
+  createContact: (input: { id: string; matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) => Promise<boolean>;
+  createWaitingItem: (input: { id: string; matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) => Promise<boolean>;
   createActivity: (input: { matterId: string; type: ActivityItem['type']; summary: string }) => Promise<boolean>;
-  createMoneyItem: (input: { matterId: string; status: string; amount?: string; next?: string }) => Promise<void>;
+  createMoneyItem: (input: { id: string; matterId: string; status: string; amount?: string; next?: string }) => Promise<boolean>;
   createMatterNote: (input: { id: string; matterId: string; body: string }) => Promise<boolean>;
   createEvent: (input: { matterId?: string; title: string; kind: string; startsAt?: string }) => Promise<boolean>;
-  deleteTask: (taskId: string) => Promise<void>;
+  deleteTask: (task: Task) => Promise<void>;
   deleteEvent: (eventId: string) => Promise<void>;
   deleteWaitingItem: (waitingItemId: string) => Promise<void>;
   deleteMoneyItem: (moneyItemId: string) => Promise<void>;
   deleteMatterNote: (noteId: string) => Promise<void>;
   updateEvent: (eventId: string, input: { title: string; kind: string; startsAt?: string }) => Promise<boolean>;
-  updateWaitingItem: (waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) => Promise<void>;
-  updateMoneyItem: (moneyItemId: string, input: { status: string; amount?: string; next?: string }) => Promise<void>;
+  updateWaitingItem: (waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) => Promise<boolean>;
+  updateMoneyItem: (moneyItemId: string, input: { status: string; amount?: string; next?: string }) => Promise<boolean>;
   hydrated: boolean;
   recordTouch: (matterId: string, kind: TouchKind, day: string) => Promise<boolean>;
   touchState: 'idle' | 'saving' | 'unconfirmed';
@@ -90,19 +102,21 @@ function sortEventsByStart(events: EventItem[]) {
 export function MissionControlProvider({ children }: { children: React.ReactNode }) {
   const isAttorney = useAttorneyView();
   const [loadFailed, setLoadFailed] = useState(false);
+  const [refreshIssue,setRefreshIssue]=useState(false);
+  const readRun=useRef(0);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [touchState, setTouchState] = useState<'idle' | 'saving' | 'unconfirmed'>('idle');
   const touchBusy = useRef(false);
   const touchVersion = useRef(0);
-  const [matters, setMatters] = useState<Matter[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [matters, setMatters, readMatters] = useGuardedRows<Matter[]>([]);
+  const [contacts, setContacts, readContacts] = useGuardedRows<Contact[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [waitingOn, setWaitingOn] = useState<WaitingItem[]>([]);
-  const [events, setEvents] = useState<EventItem[]>([]);
-  const [money, setMoney] = useState<MoneyItem[]>([]);
+  const [waitingOn, setWaitingOn, readWaitingOn] = useGuardedRows<WaitingItem[]>([]);
+  const [events, setEvents, readEvents] = useGuardedRows<EventItem[]>([]);
+  const [money, setMoney, readMoney] = useGuardedRows<MoneyItem[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
-  const [milestones, setMilestones] = useState<MatterMilestone[]>([]);
-  const [thresholds, setThresholdsState] = useState<KPIThresholds>(defaultThresholds);
+  const [milestones, setMilestones, readMilestones] = useGuardedRows<MatterMilestone[]>([]);
+  const [thresholds, setThresholdsState, readThresholds] = useGuardedRows<KPIThresholds>(defaultThresholds);
   const [selectedMatterId, setSelectedMatterId] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ type: 'idle' });
@@ -110,12 +124,49 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   const taskController = useRef<TaskSaves | null>(null);
   const taskRows = useRef(tasks);
   const taskReadGeneration = useRef(0);
+  const deletingTasks=useRef(new Set<string>());
+  const {state:matterState,busy:matterBusy,save:saveMatter,retry:retryMatter}=useAutosave<Matter>(updateMatterRecord);
+  const {state:milestoneState,busy:milestoneBusy,save:saveMilestone,retry:retryMilestone}=useAutosave<MatterMilestone>(upsertMatterMilestoneRecord);
+  const pendingWrites=!!(matterState.pending.length||milestoneState.pending.length||matterState.failed.length||milestoneState.failed.length);
+  useLeaveWarning(pendingWrites);
+  const [confirmation,setConfirmation]=useState<{text:string}>();
+  useEffect(()=>{
+    if(!confirmation)return;
+    const timer=window.setTimeout(()=>setConfirmation(value=>value===confirmation?undefined:value),2200);
+    return ()=>clearTimeout(timer);
+  },[confirmation]);
+  const observeEdit=useCallback(async(kind:'matter'|'milestone',batch:Promise<boolean>|undefined)=>{
+    setConfirmation(undefined);
+    if(await batch && !matterBusy() && !milestoneBusy()) {
+      setConfirmation({text:kind==='matter'?'Matter changes saved.':'Milestone saved.'});
+    }
+  },[matterBusy,milestoneBusy]);
   taskRows.current = tasks;
+
+  const acceptReview = useCallback(({task,response}:ReviewPair)=>{
+    taskReadGeneration.current++;
+    const replace = (rows:Task[])=>rows.map(row=>row.id===task.id?task:row);
+    taskRows.current=replace(taskRows.current);
+    setTasks(replace);
+    setMilestones(current=>current.map(row=>row.matterId===task.matterId
+      ? {...row,discoveryResponsesDueAt:response}:row));
+  },[setMilestones]);
+  const canMove=useCallback((task:Task)=>!milestoneBusy(task.matterId)&&!deletingTasks.current.has(task.id)
+    &&!!taskController.current&&!taskController.current.blocked(task.id),[milestoneBusy]);
+  const reviewMoves=useReviewMoves(isAttorney,acceptReview,canMove);
+  const applyTeamTasks=useCallback((expected:Task[],fresh:Task[])=>{
+    if(taskRows.current!==expected||!taskController.current||taskController.current.blocked()||
+      taskSaves.recovery.length||deletingTasks.current.size||reviewMoves.notice||reviewMoves.busy)return false;
+    taskReadGeneration.current++;
+    taskRows.current=fresh;
+    setTasks(rows=>rows===expected?fresh:rows);
+    return true;
+  },[taskSaves.recovery,reviewMoves.notice,reviewMoves.busy]);
 
   const pulseStatus = useCallback((status: SaveStatus) => {
     setSaveStatus(status);
     if (status.type === 'success' || status.type === 'error') {
-      window.setTimeout(() => setSaveStatus({ type: 'idle' }), 2500);
+      window.setTimeout(() => setSaveStatus(current=>current===status ? { type:'idle' } : current), 2500);
     }
   }, []);
 
@@ -147,26 +198,34 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   }, [pulseStatus]);
 
   const refreshData = useCallback(async () => {
+    const ticket=++readRun.current;
     const taskGeneration = taskReadGeneration.current;
+    const acceptMatters=matterBusy()?undefined:readMatters();
+    const acceptMilestones=milestoneBusy()?undefined:readMilestones();
+    const acceptContacts=readContacts(),acceptEvents=readEvents(),acceptMoney=readMoney();
+    const acceptWaiting=readWaitingOn(),acceptThresholds=readThresholds();
     const version = touchVersion.current;
     const [mattersData, contactsData, tasksData, waitingData, eventsData, moneyData, activityData, milestoneData, appSettings] = await Promise.all([
       fetchMatters(), fetchContacts(), fetchTasks(), fetchWaitingItems(), fetchEvents(), fetchMoneyItems(), fetchActivity(), fetchMatterMilestones(), fetchAppSettings(),
     ]);
-    setMatters(mattersData);
+    if(ticket!==readRun.current)return;
+    if(!matterBusy())acceptMatters?.(mattersData);
     setSelectedMatterId((current) => {
-      if (current && mattersData.some((matter) => matter.id === current)) return current;
+      // Never silently retarget an editor when a refresh no longer has the selected file.
+      if (current) return current;
       return mattersData[0]?.id ?? '';
     });
-    setContacts(contactsData);
-    if (taskGeneration === taskReadGeneration.current) setTasks(tasksData);
-    setWaitingOn(waitingData);
-    setEvents(sortEventsByStart(eventsData));
-    setMoney(moneyData);
+    acceptContacts(contactsData);
+    if (taskGeneration === taskReadGeneration.current && !deletingTasks.current.size) { taskRows.current=tasksData; setTasks(tasksData); }
+    acceptWaiting(waitingData);
+    acceptEvents(sortEventsByStart(eventsData));
+    acceptMoney(moneyData);
     if (version === touchVersion.current) setActivity(activityData);
-    setMilestones(milestoneData);
+    if(!milestoneBusy())acceptMilestones?.(milestoneData);
     const thresholdSetting = appSettings.find((row: { key: string; value: KPIThresholds }) => row.key === 'kpi_thresholds');
-    if (thresholdSetting?.value) setThresholdsState({ ...defaultThresholds, ...thresholdSetting.value });
-  }, []);
+    if (thresholdSetting?.value) acceptThresholds({ ...defaultThresholds, ...thresholdSetting.value });
+    setRefreshIssue(false);
+  }, [matterBusy,milestoneBusy,readMatters,readContacts,readEvents,readMoney,readWaitingOn,readMilestones,readThresholds]);
 
   useEffect(() => {
     let active = true;
@@ -184,14 +243,11 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     return () => { active = false; };
   }, [pulseStatus, refreshData, loadAttempt]);
 
-  // A failed optimistic edit followed by a failed read leaves the queue unreliable.
+  // A failed refresh must keep the mounted workspace, including private drafts.
   const reloadAfterFailure = useCallback(async () => {
-    try {
-      await refreshData();
-    } catch {
-      setLoadFailed(true);
-      setHydrated(false);
-    }
+    const attempt=readRun.current+1;
+    try { await refreshData(); }
+    catch { if(attempt===readRun.current)setRefreshIssue(true); }
   }, [refreshData]);
 
   const setThresholds = useCallback((thresholds: KPIThresholds) => {
@@ -200,11 +256,13 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     void upsertAppSetting('kpi_thresholds', thresholds)
       .then(() => pulseStatus({ type: 'success', message: 'Threshold settings saved.' }))
       .catch(() => pulseStatus({ type: 'error', message: 'Threshold settings failed to save.' }));
-  }, [pulseStatus]);
+  }, [pulseStatus,setThresholdsState]);
 
   const value = useMemo<MissionControlContextValue>(() => ({
-    matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus, taskSaves,
-    touchState,
+    matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus, taskSaves, reviewMoves,
+    touchState,applyTeamTasks,pendingWrites,confirmedEdit:confirmation?.text,failedMatters:matterState.failed,failedMilestones:milestoneState.failed,
+    refreshIssue,retryRefresh:reloadAfterFailure,
+    retrySave:(id,kind)=>{void observeEdit(kind,(kind==='matter'?retryMatter:retryMilestone)(id));},
     recordTouch: async (matterId, kind, day) => {
       if (!isAttorney || touchBusy.current || !Object.hasOwn(touchLabels, kind) ||
           !matters.some(m => m.id === matterId && isOpenMatter(m)) ||
@@ -235,16 +293,13 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
     },
     updateMatter: async (matterId, updates) => {
       setMatters((current) => current.map((matter) => (matter.id === matterId ? { ...matter, ...updates } : matter)));
-      pulseStatus({ type: 'saving', message: 'Saving matter changes…' });
-      try {
-        await updateMatterRecord(matterId, updates);
-        pulseStatus({ type: 'success', message: 'Matter changes saved.' });
-      } catch {
-        void reloadAfterFailure();
-        pulseStatus({ type: 'error', message: 'Matter changes failed to save.' });
-      }
+      await observeEdit('matter',saveMatter(matterId,updates));
     },
     updateMatterMilestone: async (matterId, updates) => {
+      if (reviewMoves.notice?.matterId===matterId && 'discoveryResponsesDueAt' in updates) {
+        pulseStatus({type:'error',message:'Verify the pending date change before editing this date.'});
+        return;
+      }
       // Date inputs send undefined when cleared. Preserve that intent as an
       // empty value so the database layer writes NULL instead of retaining the
       // prior milestone date.
@@ -256,18 +311,15 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         if (existing) return current.map((m) => m.matterId === matterId ? { ...m, ...normalizedUpdates } : m);
         return [...current, { matterId, ...normalizedUpdates }];
       });
-      pulseStatus({ type: 'saving', message: 'Saving milestone…' });
-      try {
-        await upsertMatterMilestoneRecord(matterId, normalizedUpdates);
-        pulseStatus({ type: 'success', message: 'Milestone saved.' });
-      } catch {
-        void reloadAfterFailure();
-        pulseStatus({ type: 'error', message: 'Milestone failed to save.' });
-      }
+      await observeEdit('milestone',saveMilestone(matterId,normalizedUpdates));
     },
     updateTaskStatus: async (taskId, status) => {
+      if (reviewMoves.blocked(taskId)) {
+        pulseStatus({type:'error',message:'Verify the pending date change before completing this task.'});
+        return;
+      }
       const task = taskRows.current.find(row => row.id === taskId);
-      if (!task || task.status === status || !taskController.current || taskController.current.blocked(taskId)) return;
+      if (!task || deletingTasks.current.has(taskId) || task.status === status || !taskController.current || taskController.current.blocked(taskId)) return;
       taskReadGeneration.current += 1;
       await taskController.current.update(task, status);
     },
@@ -290,6 +342,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         if(!data?.id)throw new Error('No saved matter ID');
         const saved = { ...optimisticMatter, id:data.id, createdAt:new Date().toISOString() };
         setMatters(current=>[saved,...current.filter(m=>m.id!==data.id)]);
+        setSelectedMatterId(current=>current||data.id);
         pulseStatus({ type: 'success', message: 'Matter created.' });
         return true;
       } catch {
@@ -299,20 +352,24 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       }
     },
     createContact: async (input) => {
+      if(!matters.some(row=>row.id===input.matterId))return false;
       pulseStatus({ type:'saving', message:'Saving contact…' });
       try {
         const id=await createContactRecord(input);
         setContacts(current=>[{...input,id},...current.filter(c=>c.id!==id)]);
         pulseStatus({ type:'success', message:'Contact saved.' });
-      } catch { void reloadAfterFailure(); pulseStatus({type:'error',message:'Contact save unconfirmed. Check the matter.'}); }
+        return true;
+      } catch { pulseStatus({type:'error',message:'Contact save unconfirmed. Check the matter.'}); return false; }
     },
     createWaitingItem: async (input) => {
+      if(!matters.some(row=>row.id===input.matterId))return false;
       pulseStatus({type:'saving',message:'Saving waiting item…'});
       try {
         const id=await createWaitingItemRecord(input);
         setWaitingOn(current=>[{...input,id,age:input.age||'',next:input.next||''},...current.filter(r=>r.id!==id)]);
         pulseStatus({type:'success',message:'Waiting item saved.'});
-      } catch { void reloadAfterFailure(); pulseStatus({type:'error',message:'Waiting item unconfirmed. Check the matter.'}); }
+        return true;
+      } catch { pulseStatus({type:'error',message:'Waiting item unconfirmed. Check the matter.'}); return false; }
     },
     createActivity: async (input) => {
       if(!input.summary.trim() || !matters.some(m=>m.id===input.matterId) || touchBusy.current) return false;
@@ -334,12 +391,14 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       }
     },
     createMoneyItem: async (input) => {
+      if(!matters.some(row=>row.id===input.matterId))return false;
       pulseStatus({type:'saving',message:'Saving money item…'});
       try {
         const id=await createMoneyItemRecord(input);
         setMoney(current=>[{...input,id,amount:formatCurrency(input.amount),next:input.next||''},...current.filter(item=>item.id!==id)]);
         pulseStatus({type:'success',message:'Money item saved.'});
-      } catch { void reloadAfterFailure(); pulseStatus({type:'error',message:'Money entry unconfirmed. Check the matter.'}); }
+        return true;
+      } catch { pulseStatus({type:'error',message:'Money entry unconfirmed. Check the matter.'}); return false; }
     },
     createMatterNote: async (input) => {
       pulseStatus({ type:'saving', message:'Saving note…' });
@@ -365,62 +424,106 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         return true;
       } catch { void reloadAfterFailure(); pulseStatus({type:'error',message:'Event unconfirmed. Check the calendar.'}); return false; }
     },
-    deleteTask: async (taskId) => {
-      if (!taskController.current || taskController.current.blocked(taskId)) return;
-      setTasks((current) => current.filter((task) => task.id !== taskId));
-      pulseStatus({ type: 'saving', message: 'Deleting task…' });
-      try { await deleteTaskRecord(taskId); pulseStatus({ type: 'success', message: 'Task deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Task failed to delete.' }); }
-    },
-    deleteEvent: async (eventId) => {
-      setEvents((current) => current.filter((event) => event.id !== eventId));
-      pulseStatus({ type: 'saving', message: 'Deleting event…' });
-      try { await deleteEventRecord(eventId); pulseStatus({ type: 'success', message: 'Event deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Event failed to delete.' }); }
-    },
-    deleteWaitingItem: async (waitingItemId) => {
-      setWaitingOn((current) => current.filter((item) => item.id !== waitingItemId));
-      pulseStatus({ type: 'saving', message: 'Deleting waiting item…' });
-      try { await deleteWaitingItemRecord(waitingItemId); pulseStatus({ type: 'success', message: 'Waiting item deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to delete.' }); }
-    },
-    deleteMoneyItem: async (moneyItemId) => {
-      setMoney((current) => current.filter((item) => item.id !== moneyItemId));
-      pulseStatus({ type: 'saving', message: 'Deleting money item…' });
-      try { await deleteMoneyItemRecord(moneyItemId); pulseStatus({ type: 'success', message: 'Money item deleted.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Money item failed to delete.' }); }
-    },
-    deleteMatterNote: async (noteId) => {
-      const existingMatter = matters.find((matter) => matter.notes.some((note) => note.id === noteId));
-      const existingNote = existingMatter?.notes.find((note) => note.id === noteId);
-      setMatters((current) => current.map((matter) => ({ ...matter, notes: matter.notes.filter((note) => note.id !== noteId) })));
-      pulseStatus({ type: 'saving', message: 'Deleting note…' });
-      try {
-        await deleteMatterNoteRecord(noteId);
-        pulseStatus({ type: 'success', message: 'Note deleted.' });
-      } catch {
-        if (existingMatter && existingNote) {
-          setMatters((current) => current.map((matter) => matter.id === existingMatter.id ? { ...matter, notes: [existingNote, ...matter.notes] } : matter));
-        }
-        pulseStatus({ type: 'error', message: 'Note failed to delete.' });
+    deleteTask: async (task) => {
+      const taskId=task.id;
+      if (reviewMoves.blocked(taskId)) {
+        pulseStatus({type:'error',message:'Verify the pending date change before deleting this task.'});
+        return;
       }
+      if (!taskController.current || taskController.current.blocked(taskId) || deletingTasks.current.has(taskId)) return;
+      deletingTasks.current.add(taskId);
+      taskReadGeneration.current++;
+      pulseStatus({type:'saving', message:'Deleting task…'});
+      try {
+        await deleteTaskRecord(task);
+        const without=(rows:Task[])=>rows.filter(row=>row.id!==taskId);
+        taskRows.current=without(taskRows.current);
+        setTasks(without);
+        pulseStatus({type:'success',message:'Task deleted.'});
+      } catch {
+        pulseStatus({type:'error',message:'Task deletion unconfirmed. Check the latest task details.'});
+        deletingTasks.current.delete(taskId);
+        taskReadGeneration.current++;
+        void reloadAfterFailure();
+        return;
+      }
+      deletingTasks.current.delete(taskId);
+      taskReadGeneration.current++;
+    },
+    deleteEvent: async (id) => {
+      const row=events.find(item=>item.id===id);
+      if(!row)return;
+      pulseStatus({type:'saving',message:'Deleting event…'});
+      try {
+        await deleteEventRecord(id,row.matterId);
+        setEvents(current=>current.filter(event=>event.id!==id));
+        pulseStatus({type:'success',message:'Event deleted.'});
+      } catch {void reloadAfterFailure();pulseStatus({type:'error',message:'Event deletion unconfirmed. Check the calendar.'});}
+    },
+    deleteWaitingItem: async (id) => {
+      const row=waitingOn.find(item=>item.id===id);
+      if(!row)return;
+      pulseStatus({type:'saving',message:'Deleting waiting item…'});
+      try {
+        await deleteWaitingItemRecord(id,row.matterId);
+        setWaitingOn(current=>current.filter(item=>item.id!==id));
+        pulseStatus({type:'success',message:'Waiting item deleted.'});
+      } catch {void reloadAfterFailure();pulseStatus({type:'error',message:'Waiting item deletion unconfirmed.'});}
+    },
+    deleteMoneyItem: async (id) => {
+      const row=money.find(item=>item.id===id);
+      if(!row)return;
+      pulseStatus({type:'saving',message:'Deleting money item…'});
+      try {
+        await deleteMoneyItemRecord(id,row.matterId);
+        setMoney(current=>current.filter(item=>item.id!==id));
+        pulseStatus({type:'success',message:'Money item deleted.'});
+      } catch {void reloadAfterFailure();pulseStatus({type:'error',message:'Money item deletion unconfirmed.'});}
+    },
+    deleteMatterNote: async (id) => {
+      const row=matters.find(m=>m.notes.some(note=>note.id===id));
+      if(!row)return;
+      pulseStatus({type:'saving',message:'Deleting note…'});
+      try {
+        await deleteMatterNoteRecord(id,row.id);
+        setMatters(current=>current.map(m=>m.id===row.id ? {...m,notes:m.notes.filter(n=>n.id!==id)}:m));
+        pulseStatus({type:'success',message:'Note deleted.'});
+      } catch {void reloadAfterFailure();pulseStatus({type:'error',message:'Note deletion unconfirmed.'});}
     },
     updateEvent: async (eventId,input) => {
       pulseStatus({type:'saving',message:'Saving event changes…'});
       try {
-        await updateEventRecord(eventId,input);
+        const row=events.find(event=>event.id===eventId);
+        if(!row || row.matterId!==selectedMatterId)throw new Error('The selected event changed.');
+        await updateEventRecord(eventId,input,row.matterId);
         setEvents((current) => sortEventsByStart(current.map((event) => event.id === eventId ? { ...event, title: input.title, type: input.kind, startsAt: input.startsAt, time: formatEventTime(input.startsAt) } : event)));
         pulseStatus({type:'success',message:'Event updated.'});
         return true;
       } catch {void reloadAfterFailure(); pulseStatus({type:'error',message:'Event update unconfirmed. Check the calendar.'});return false;}
     },
-    updateWaitingItem: async (waitingItemId, input) => {
-      setWaitingOn((current) => current.map((item) => item.id === waitingItemId ? { ...item, subject: input.subject, waitingOn: input.waitingOn, age: input.age || '', next: input.next || '' } : item));
-      pulseStatus({ type: 'saving', message: 'Saving waiting item changes…' });
-      try { await updateWaitingItemRecord(waitingItemId, input); pulseStatus({ type: 'success', message: 'Waiting item updated.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Waiting item failed to update.' }); }
+    updateWaitingItem: async (id,input) => {
+      const row=waitingOn.find(item=>item.id===id);
+      if(!row || row.matterId!==selectedMatterId)return false;
+      pulseStatus({type:'saving',message:'Saving waiting item changes…'});
+      try {
+        await updateWaitingItemRecord(id,input,row.matterId);
+        setWaitingOn(current=>current.map(item=>item.id===id ? {...item,...input,age:input.age||'',next:input.next||''}:item));
+        pulseStatus({type:'success',message:'Waiting item updated.'});
+        return true;
+      } catch {pulseStatus({type:'error',message:'Waiting item update unconfirmed.'});return false;}
     },
-    updateMoneyItem: async (moneyItemId, input) => {
-      setMoney((current) => current.map((item) => item.id === moneyItemId ? { ...item, status: input.status, amount: formatCurrency(input.amount), next: input.next || '' } : item));
-      pulseStatus({ type: 'saving', message: 'Saving money item changes…' });
-      try { await updateMoneyItemRecord(moneyItemId, input); pulseStatus({ type: 'success', message: 'Money item updated.' }); } catch { void reloadAfterFailure(); pulseStatus({ type: 'error', message: 'Money item failed to update.' }); }
+    updateMoneyItem: async (id,input) => {
+      const row=money.find(item=>item.id===id);
+      if(!row || row.matterId!==selectedMatterId)return false;
+      pulseStatus({type:'saving',message:'Saving money item changes…'});
+      try {
+        await updateMoneyItemRecord(id,input,row.matterId);
+        setMoney(current=>current.map(item=>item.id===id ? {...item,...input,amount:formatCurrency(input.amount),next:input.next||''}:item));
+        pulseStatus({type:'success',message:'Money item updated.'});
+        return true;
+      } catch {pulseStatus({type:'error',message:'Money item update unconfirmed.'});return false;}
     },
-  }), [activity, contacts, events, hydrated, isAttorney, touchState, matters, milestones, money, pulseStatus, reloadAfterFailure, saveStatus, selectedMatterId, setThresholds, taskSaves, tasks, thresholds, waitingOn]);
+  }), [confirmation,observeEdit,applyTeamTasks,matterState.failed,milestoneState.failed,pendingWrites,refreshIssue,retryMatter,retryMilestone,saveMatter,saveMilestone,setContacts,setEvents,setMatters,setMilestones,setMoney,setWaitingOn,activity, contacts, events, hydrated, isAttorney, touchState, matters, milestones, money, pulseStatus, reloadAfterFailure, saveStatus, selectedMatterId, setThresholds, taskSaves, reviewMoves, tasks, thresholds, waitingOn]);
 
   if (!hydrated) return (
     <main className="mx-auto mt-24 max-w-lg rounded-2xl bg-white p-8 text-gam-blue">

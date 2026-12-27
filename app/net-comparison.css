@@ -168,30 +168,43 @@
 }
 .net-comparison .net-balances {
   margin: 16px calc(-1 * var(--net-pad)) calc(-1 * var(--net-pad));
-  padding: 15px var(--net-pad);
-  background: #111e43;
-  color: white;
+  padding: 12px var(--net-pad) 15px;
+  background: #f3f6fa;
+  color: #1c3456;
+  border-top: 1px solid var(--net-rule);
   border-radius: 0 0 11px 11px;
   font-size: 13px;
 }
-.net-balances .net-head { color: #d2dff3; border: none; margin: 0 0 5px; }
-.net-balances small { color: #c3d2ea; font-size: 12px; }
+.net-balances .net-head { color: #354e70; border: none; margin: 0 0 3px; }
+.net-balances small { color: #dce5f5; font-size: 12px; }
+/* Give only the conservative figure a dark band. Both estimates keep the
+   exact column edges of the offer inputs, including the narrow layout. */
 .net-balances .net-totals {
-  border-top: 1px solid #ffffff30;
-  padding: 12px 0;
+  background: #102442;
+  color: #fff;
+  margin: 8px calc(-1 * var(--net-pad)) 0;
+  padding: 13px var(--net-pad);
   font-size: 15px;
 }
 .net-totals strong { font-size: clamp(17px, 2.5cqi, 24px); font-weight: 640; letter-spacing: -.02em; }
-.net-balances .net-possible, .net-possible strong { color: #d1dff1; font-size: 14px; }
+.net-balances .net-possible {
+  color: #273e5c;
+  font-size: 14px;
+  background: #fff;
+  margin-top: 0;
+  border-bottom: 1px dashed #98abc2;
+}
+.net-possible strong { font-size: clamp(15px, 1.8cqi, 18px); font-weight: 570; }
+.net-possible small { color: #465b76; }
 .net-totals .net-shortfall { color: #ffc3ac; }
-.net-explanation { color: #dae6f9; margin: 3px 0 10px; line-height: 1.55; }
+.net-possible .net-shortfall { color: #9c2d19; }
+.net-explanation { color: #384f6c; margin-top: 12px; line-height: 1.55; }
 .net-difference {
-  background: #24375b;
-  color: white;
-  padding: 10px 14px;
-  border-radius: 7px;
-  font-weight: 550;
-  margin-top: 4px;
+  color: #153761;
+  border-inline-start: 3px solid #486c98;
+  padding: 2px 12px;
+  font-weight: 620;
+  margin-top: 12px;
 }
 @container net (max-width: 799px) {
   .net-line.net-lien { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -220,7 +233,7 @@
   .net-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .net-line .net-remove { grid-column: 1/-1; justify-self: end; }
   .net-comparison .net-totals { padding-block: 11px; }
-  .net-totals strong { font-size: 16px; }
+  .net-totals strong { font-size: 17px; }
   .net-totals small { display: inline; }
   .net-totals small::before { content: ' · '; }
   .net-possible strong { font-size: 14px; }
@@ -228,7 +241,7 @@
 @container net (max-width: 315px) {
   .net-line, .net-line.net-lien { grid-template-columns: minmax(0, 1fr); }
   .net-comparison .net-head { font-size: 12px; }
-  .net-comparison .net-totals strong { font-size: 14px; }
+  .net-comparison .net-totals:not(.net-possible) strong { font-size: 16px; }
 }
 
 /* The print-only ledger is a sibling of the app root, outside all cards,
@@ -259,4 +272,10 @@
   .net-worksheet tbody th { font-weight: 450; }
   .net-worksheet thead th { border-bottom: 1pt solid #14213c; }
   .net-worksheet .net-ledger-total :is(th,td) { font-size: 11pt; font-weight: 700; border-bottom: 1pt solid #14213c; }
+}
+
+.net-comparison>.net-tools {margin-top:18px; gap:12px; justify-content:flex-end}
+.workspace-shell .net-comparison>.net-tools button {min-height:44px; border-radius:8px}
+@container net (max-width:420px) {
+  .net-comparison>.net-tools {justify-content:space-between;gap:4px}
 }

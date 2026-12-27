@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { commitmentsForToday, type Commitment } from '@/lib/commitments';
+import { TeamCommitments } from './team-commitments';
 import { useMissionControl } from '@/lib/store';
 
 type Actions = {
@@ -36,11 +37,11 @@ function Group({ items, overdue, open, blocked, agenda }: Actions & { items: Com
   // Always surface the next event, even with a long list of pending work.
   const visible = expanded ? items : items.filter((item, i) =>
     i < pageSize || (item.kind === 'event' && item.timing === 'next'));
-  const title = overdue ? 'Overdue tasks' : 'Today’s schedule';
+  const title = overdue ? 'Overdue tasks' : 'Team schedule';
   return <div className="commit-group" data-overdue={overdue}>
     <header>
       <h2>{title} <span>{items.length}</span></h2>
-      {overdue ? <span>Open matters</span> :
+      {overdue ? <TeamCommitments/> :
         <button type="button" onClick={agenda}>Full agenda <span aria-hidden="true">→</span></button>}
     </header>
     {!items.length && <p>No {overdue ? 'overdue tasks on open matters.' : 'events or tasks scheduled for today.'}</p>}

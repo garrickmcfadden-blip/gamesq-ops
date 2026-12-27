@@ -155,6 +155,28 @@
   .workspace-shell .directory-list thead th { color: #405672; font-size: 13px; }
   .workspace-shell .directory-list thead th[aria-sort] { color: #133f73; }
   .workspace-shell .directory-name { font-size: 16px; font-weight: 650; }
+  /* Distinguish flagged open matters without turning normal rows into badges. */
+  .workspace-shell .directory-list [data-open=true] .directory-priority:is([data-priority=critical], [data-priority=high]) {
+    padding: 2px 7px;
+    font-size: 13px;
+    line-height: 1.5;
+    font-weight: 660;
+    border-radius: 5px;
+    background: #fff0df;
+    color: #8a3908;
+  }
+  .workspace-shell .directory-list [data-open=true] .directory-priority[data-priority=critical] {
+    background: #a62232;
+    color: white;
+  }
+  .workspace-shell [data-open=true] .directory-priority[data-priority=critical]::before {
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    transform: rotate(45deg);
+    background: currentColor;
+  }
+  .workspace-shell [data-open=true] .directory-priority[data-priority=high]::before { background: #b4480e; }
   .workspace-shell .directory-task .directory-meta > span + span { white-space: nowrap; }
   .workspace-shell .directory-missing { color: #556880; }
   .workspace-shell .directory-list tbody tr:hover { background: #f4f8fc; }
@@ -214,6 +236,13 @@
   .workspace-shell .desk-date { border-left: 3px solid #56779c; padding-block: 8px; border-radius: 0 6px 6px 0; }
   .workspace-shell .desk-date[data-risk=true] { border-left-color: #b6381b; }
   .workspace-shell .desk-meeting > span { color: #132e52; font-weight: 620; }
+  .workspace-shell .desk-meeting > button:not(:disabled) b {
+    color: #174975;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: #90a8bd;
+  }
+  .workspace-shell .desk-meeting > button:hover:not(:disabled) b { color: #a0390b; text-decoration-color: currentColor; }
   .workspace-shell .desk-meeting small, .workspace-shell .desk-privacy,
   .workspace-shell .records-aging article small, .workspace-shell .records-age time { font-size: 13px; color: #465d78; }
   .workspace-shell .desk-meeting > div button { font-size: 13px; color: var(--ad-link); }
@@ -260,6 +289,31 @@
 }
 
 @media screen {
+  @container workspace-canvas (max-width: 680px) {
+    .workspace-shell .workspace-content .desk-agenda { padding: 12px; }
+    .workspace-shell .workspace-content .desk-agenda .desk-range {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .workspace-shell .workspace-content .desk-agenda .desk-range button {
+      grid-column: span 7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding-inline: 4px;
+      line-height: 1.25;
+      text-wrap: balance;
+      overflow-wrap: anywhere;
+    }
+    .workspace-shell .workspace-content .desk-agenda .desk-range button:first-child { grid-column: span 10; }
+    .workspace-shell .workspace-content .desk-agenda .desk-range button:nth-child(n+4) { grid-column: span 12; }
+    .workspace-shell .desk-agenda .desk-date { margin-top: 9px; }
+    .workspace-shell .desk-agenda .agenda-guidance { font-size: 12px; }
+    .workspace-shell .desk-agenda .desk-meeting { grid-template-columns: 84px minmax(0, 1fr); }
+    .workspace-shell .desk-agenda .desk-meeting > div button { flex: 1; min-height: 44px; }
+  }
   @container brief (min-width: 731px) {
     .workspace-shell .daily-brief:has(.brief-call) :is(.brief-line, .brief-headings) {
       grid-template-columns: minmax(104px, .8fr) minmax(0, 1.24fr) minmax(0, 2fr) minmax(136px, 1.12fr) 130px;

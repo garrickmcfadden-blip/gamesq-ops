@@ -1,6 +1,7 @@
 import { readPages } from './read-pages';
+import { createVerified, isRecordId, matchingRow, parseMoneyAmount } from './create-verified';
 import { supabase } from '@/lib/supabase';
-import { taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
+import { StaleTask, taskColumns, taskKey, verifiedTaskRows } from '@/lib/task-saves';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
 
 function currency(value: number | null) {
@@ -9,9 +10,13 @@ function currency(value: number | null) {
 }
 
 function numericCurrency(value?: string) {
-  if (!value) return null;
-  const numeric = Number(value.replace(/[$,]/g, ''));
-  return Number.isFinite(numeric) ? numeric : null;
+  const amount = parseMoneyAmount(value);
+  if (amount === undefined) throw new Error('Check the amount.');
+  return amount;
+}
+
+function confirmWrite(result: { data: unknown; error: unknown }, expected: Record<string, unknown>) {
+  if (result.error || !matchingRow(result.data, expected)) throw new Error('The change could not be verified.');
 }
 
 export async function fetchMatters(): Promise<Matter[]> {
@@ -102,6 +107,7 @@ export async function fetchActivity(): Promise<ActivityItem[]> {
 }
 
 export async function updateMatterRecord(matterId: string, updates: Partial<Matter>) {
+  if (!isRecordId(matterId) || (updates.id !== undefined && updates.id !== matterId)) throw new Error('Check the matter ID.');
   const payload: Record<string, unknown> = {};
   if (updates.nextAction !== undefined) payload.next_action = updates.nextAction;
   if (updates.blocker !== undefined) payload.blocker = updates.blocker || null;
@@ -119,13 +125,13 @@ export async function updateMatterRecord(matterId: string, updates: Partial<Matt
   if (updates.sourceType !== undefined) payload.source_type = updates.sourceType || null;
   if (updates.sourceDetail !== undefined) payload.source_detail = updates.sourceDetail || null;
   if (updates.campaign !== undefined) payload.campaign = updates.campaign || null;
-  if (updates.archived !== undefined) {
-    payload.archived = updates.archived;
-    if (!updates.archived) payload.archived_at = null;
-  }
+  if (updates.archived !== undefined) payload.archived = updates.archived;
   if (updates.archivedAt !== undefined) payload.archived_at = updates.archivedAt || null;
-  const { error } = await supabase.from('matters').update(payload).eq('id', matterId);
-  if (error) throw error;
+  if (updates.archived === false) payload.archived_at = null;
+  if (!Object.keys(payload).length) throw new Error('Check the matter changes.');
+  const expected = { id: matterId, ...payload };
+  const result = await supabase.from('matters').update(payload).eq('id', matterId).select(Object.keys(expected).join(','));
+  confirmWrite(result, expected);
 }
 
 export async function fetchTaskRecord(taskId: string): Promise<Task> {
@@ -134,13 +140,25 @@ export async function fetchTaskRecord(taskId: string): Promise<Task> {
   return verifiedTaskRows(data, taskId);
 }
 
-export async function updateTaskRecord(taskId: string, status: Task['status'], before: Task): Promise<Task> {
+// Check the full prior snapshot, then guard the mutation against a concurrent
+// date, assignment or status change. Never place the task description in a URL.
+async function assertCurrentTask(before:Task) {
   taskKey(before);
+  const current=await fetchTaskRecord(before.id);
+  if (taskKey(current)!==taskKey(before)) throw new StaleTask(current);
+}
+
+export async function updateTaskRecord(taskId: string, status: Task['status'], before: Task): Promise<Task> {
   if (before.id !== taskId) throw new Error('Task identity changed.');
   const expected = { ...before, status };
   taskKey(expected);
-  const { data, error } = await supabase.from('tasks').update({ status }).eq('id', taskId).eq('matter_id', before.matterId).eq('status', before.status).select(taskColumns);
+  await assertCurrentTask(before);
+  const request=supabase.from('tasks').update({status}).eq('id',taskId)
+    .eq('matter_id',before.matterId).eq('status',before.status)
+    .eq('owner',before.owner).eq('priority',before.priority);
+  const {data,error}=await (before.due==='No due date' ? request.is('due_at',null) : request.eq('due_at',before.due)).select(taskColumns);
   if (error) throw error;
+  if (data?.length===0) throw new StaleTask(await fetchTaskRecord(taskId));
   verifiedTaskRows(data, taskId, expected);
   const after = await fetchTaskRecord(taskId);
   if (taskKey(after) !== taskKey(expected)) throw new Error('Task update readback did not match.');
@@ -204,28 +222,30 @@ export async function createMatterRecord(input: {
   return data;
 }
 
-export async function createContactRecord(input: { matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) {
-  const { data, error } = await supabase.from('contacts').insert({
+export async function createContactRecord(input: { id: string; matterId: string; name: string; role: Contact['role']; phone?: string; email?: string }) {
+  if (!input.name.trim() || !['client', 'adjuster', 'provider', 'defense_counsel', 'court', 'witness', 'other'].includes(input.role)) {
+    throw new Error('Check the contact name and role.');
+  }
+  return createVerified(supabase, 'contacts', {
+    id: input.id,
     matter_id: input.matterId,
     name: input.name,
     role: input.role,
     phone: input.phone || null,
     email: input.email || null,
-  }).select('id,matter_id').single();
-  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
-  return data.id as string;
+  });
 }
 
-export async function createWaitingItemRecord(input: { matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) {
-  const { data, error } = await supabase.from('waiting_items').insert({
+export async function createWaitingItemRecord(input: { id: string; matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) {
+  if (!input.subject.trim() || typeof input.waitingOn !== 'string') throw new Error('Check the waiting item.');
+  return createVerified(supabase, 'waiting_items', {
+    id: input.id,
     matter_id: input.matterId,
     subject: input.subject,
     waiting_on: input.waitingOn,
     age_label: input.age || null,
     next_step: input.next || null,
-  }).select('id,matter_id').single();
-  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
-  return data.id as string;
+  });
 }
 
 // A dated operational entry only. Never write an attorney assessment into the shared feed.
@@ -242,15 +262,15 @@ export async function saveTouch(matterId: string, summary: string, type: Activit
   return { id, matterId, type, summary, createdAt: row.created_at };
 }
 
-export async function createMoneyItemRecord(input: { matterId: string; status: string; amount?: string; next?: string }) {
-  const { data, error } = await supabase.from('money_items').insert({
+export async function createMoneyItemRecord(input: { id: string; matterId: string; status: string; amount?: string; next?: string }) {
+  if (!input.status.trim()) throw new Error('Check the payment status.');
+  return createVerified(supabase, 'money_items', {
+    id: input.id,
     matter_id: input.matterId,
     status: input.status,
     amount: numericCurrency(input.amount),
     next_step: input.next || null,
-  }).select('id,matter_id').single();
-  if (error || !data?.id || data.matter_id !== (input.matterId || null)) throw new Error('Could not confirm the saved entry.');
-  return data.id as string;
+  });
 }
 
 export async function createMatterNoteRecord(input: { id: string; matterId: string; body: string }) {
@@ -288,6 +308,7 @@ export async function createEventRecord(input: { matterId?: string; title: strin
 }
 
 export async function upsertMatterMilestoneRecord(matterId: string, updates: Partial<MatterMilestone>) {
+  if (!isRecordId(matterId) || (updates.matterId !== undefined && updates.matterId !== matterId)) throw new Error('Check the matter ID.');
   const payload: Record<string, unknown> = { matter_id: matterId };
   if (updates.leadCreatedAt !== undefined) payload.lead_created_at = updates.leadCreatedAt || null;
   if (updates.letterOfRepSentAt !== undefined) payload.letter_of_rep_sent_at = updates.letterOfRepSentAt || null;
@@ -320,8 +341,10 @@ export async function upsertMatterMilestoneRecord(matterId: string, updates: Par
   if (updates.settlementPaperworkSentAt !== undefined) payload.settlement_paperwork_sent_at = updates.settlementPaperworkSentAt || null;
   if (updates.settlementCheckReceivedAt !== undefined) payload.settlement_check_received_at = updates.settlementCheckReceivedAt || null;
   if (updates.clientCheckSentAt !== undefined) payload.client_check_sent_at = updates.clientCheckSentAt || null;
-  const { error } = await supabase.from('matter_milestones').upsert(payload, { onConflict: 'matter_id' });
-  if (error) throw error;
+  if (Object.keys(payload).length === 1) throw new Error('Check the milestone changes.');
+  const result = await supabase.from('matter_milestones').upsert(payload, { onConflict: 'matter_id' })
+    .select(Object.keys(payload).join(','));
+  confirmWrite(result, payload);
 }
 
 export async function fetchMatterMilestones(): Promise<MatterMilestone[]> {
@@ -374,42 +397,62 @@ export async function upsertAppSetting(key: string, value: unknown) {
   if (error) throw error;
 }
 
-export async function deleteTaskRecord(taskId: string) {
-  const { error } = await supabase.from('tasks').delete().eq('id', taskId);
+export async function deleteTaskRecord(before:Task) {
+  await assertCurrentTask(before);
+  const request=supabase.from('tasks').delete().eq('id',before.id).eq('matter_id',before.matterId)
+    .eq('owner',before.owner).eq('status',before.status).eq('priority',before.priority);
+  const {data,error}=await (before.due==='No due date'?request.is('due_at',null):request.eq('due_at',before.due)).select(taskColumns);
   if (error) throw error;
+  verifiedTaskRows(data,before.id,before);
 }
 
-export async function deleteEventRecord(eventId: string) {
-  const { error } = await supabase.from('events').delete().eq('id', eventId);
-  if (error) throw error;
+// Scope child writes to the file originally selected. Only events may exist
+// without a file. Keep user-entered text out of filter URLs.
+async function changeEntry(
+  table: 'events' | 'waiting_items' | 'money_items' | 'matter_notes',
+  id: string, matterId: string | undefined, change: 'delete' | Record<string, string | number | null>,
+) {
+  const unassigned = table === 'events' && matterId === undefined;
+  if (!isRecordId(id) || (!unassigned && !isRecordId(matterId))) throw new Error('Check the entry and matter IDs.');
+  const source = supabase.from(table);
+  const query = (change === 'delete' ? source.delete() : source.update(change)).eq('id', id);
+  const scoped = unassigned ? query.is('matter_id', null) : query.eq('matter_id', matterId);
+  const expected = { id, matter_id: matterId ?? null, ...(change === 'delete' ? {} : change) };
+  const result = await scoped.select(Object.keys(expected).join(','));
+  confirmWrite(result, expected);
 }
 
-export async function deleteWaitingItemRecord(waitingItemId: string) {
-  const { error } = await supabase.from('waiting_items').delete().eq('id', waitingItemId);
-  if (error) throw error;
+export async function deleteEventRecord(eventId: string, matterId: string | undefined) {
+  await changeEntry('events', eventId, matterId, 'delete');
 }
 
-export async function deleteMoneyItemRecord(moneyItemId: string) {
-  const { error } = await supabase.from('money_items').delete().eq('id', moneyItemId);
-  if (error) throw error;
+export async function deleteWaitingItemRecord(waitingItemId: string, matterId: string | undefined) {
+  await changeEntry('waiting_items', waitingItemId, matterId, 'delete');
 }
 
-export async function deleteMatterNoteRecord(noteId: string) {
-  const { error } = await supabase.from('matter_notes').delete().eq('id', noteId);
-  if (error) throw error;
+export async function deleteMoneyItemRecord(moneyItemId: string, matterId: string | undefined) {
+  await changeEntry('money_items', moneyItemId, matterId, 'delete');
 }
 
-export async function updateEventRecord(eventId: string, input: { title: string; kind: string; startsAt?: string }) {
-  const { data, error } = await supabase.from('events').update({ title: input.title, kind: input.kind, starts_at: input.startsAt || null }).eq('id', eventId).select('id').single();
-  if (error || data?.id !== eventId) throw new Error('Update not confirmed.');
+export async function deleteMatterNoteRecord(noteId: string, matterId: string | undefined) {
+  await changeEntry('matter_notes', noteId, matterId, 'delete');
 }
 
-export async function updateWaitingItemRecord(waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) {
-  const { data, error } = await supabase.from('waiting_items').update({ subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null, next_step: input.next || null }).eq('id', waitingItemId).select('id').single();
-  if (error || data?.id !== waitingItemId) throw new Error('Update not confirmed.');
+export async function updateEventRecord(eventId: string, input: { title: string; kind: string; startsAt?: string }, matterId: string | undefined) {
+  if (!input.title.trim() || !input.kind.trim()) throw new Error('Check the event title and type.');
+  await changeEntry('events', eventId, matterId, { title: input.title, kind: input.kind, starts_at: input.startsAt || null });
 }
 
-export async function updateMoneyItemRecord(moneyItemId: string, input: { status: string; amount?: string; next?: string }) {
-  const { data, error } = await supabase.from('money_items').update({ status: input.status, amount: numericCurrency(input.amount), next_step: input.next || null }).eq('id', moneyItemId).select('id').single();
-  if (error || data?.id !== moneyItemId) throw new Error('Update not confirmed.');
+export async function updateWaitingItemRecord(waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }, matterId: string | undefined) {
+  if (!input.subject.trim() || typeof input.waitingOn !== 'string') throw new Error('Check the waiting item.');
+  await changeEntry('waiting_items', waitingItemId, matterId, {
+    subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null, next_step: input.next || null,
+  });
+}
+
+export async function updateMoneyItemRecord(moneyItemId: string, input: { status: string; amount?: string; next?: string }, matterId: string | undefined) {
+  if (!input.status.trim()) throw new Error('Check the payment status.');
+  await changeEntry('money_items', moneyItemId, matterId, {
+    status: input.status, amount: numericCurrency(input.amount), next_step: input.next || null,
+  });
 }

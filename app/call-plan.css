@@ -70,3 +70,8 @@
   .call-plan button { min-height: 44px; }
   .call-plan .call-editor :is(select, input[type=time]) { font-size: 16px; }
 }
+
+.call-plan .call-source[data-contact=true] {border-left:3px solid #b04c1b;background:#fff6e9;border-radius:7px;padding:10px 12px}
+.call-plan .call-source[data-contact=true] blockquote {border:0;padding-left:0}
+.call-plan .call-source[data-contact=true] small {color:#753816}
+.call-plan .call-source mark {background:transparent;font-weight:700;font-size:15px;color:#6c2c0d}

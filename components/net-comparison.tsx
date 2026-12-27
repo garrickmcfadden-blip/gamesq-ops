@@ -229,11 +229,11 @@ function Balances({ estimates, difference, possibleDifference, offers }: Compari
         <span className="sr-only">{names[i]} </span>{netText(e, possible)}
       </strong>)}
     </div>)}
-    {explanation && <p className="net-explanation">{explanation}</p>}
     <p className="net-difference">{difference === null
       ? 'Complete both offers to compare estimated proceeds.'
       : 'Hypothetical conservative net is ' + changeText(difference) + '.' +
         (possibleDifference === null || difference === possibleDifference ? '' : ' Possible net is ' + changeText(possibleDifference) + '.')}</p>
+    {explanation && <p className="net-explanation">{explanation}</p>}
   </div>;
 }
 
@@ -260,10 +260,6 @@ function Comparison() {
   return <section className="net-comparison" aria-labelledby={id}>
     <header>
       <div><p className="net-eyebrow">Draft worksheet · USD</p><h3 id={id}>Compare client net</h3></div>
-      <div className="net-tools">
-        <button type="button" onClick={() => confirm({ title: 'Clear both offers?', message: 'This clears all entered figures, fee terms and item details.', confirmLabel: 'Clear both', action: () => setOffers(emptyComparison()) })}>Clear both</button>
-        <button type="button" className="net-print" onClick={() => window.print()}>Print worksheet</button>
-      </div>
     </header>
     <p className="net-help">Leave unknowns blank. Enter 0 only if none. This draft clears when you leave Money or switch matters.</p>
     <div className="net-pair net-head">
@@ -286,6 +282,10 @@ function Comparison() {
       Use nonnegative dollars with up to 12 whole digits and two decimals per total. Enter a rate from 0 to 100 with up to six decimals. A reduction cannot exceed its lien.
     </p>}
     <Balances {...result} offers={offers}/>
+    <div className="net-tools">
+        <button type="button" onClick={() => confirm({ title: 'Clear both offers?', message: 'This clears all entered figures, fee terms and item details.', confirmLabel: 'Clear both', action: () => setOffers(emptyComparison()) })}>Clear both</button>
+        <button type="button" className="net-print" onClick={() => window.print()}>Print worksheet</button>
+      </div>
     <Worksheet offers={offers} result={result}/>
     {request && <ConfirmationDialog {...request} onCancel={() => confirm(null)} onConfirm={() => { request.action(); confirm(null); }}/>}
   </section>;

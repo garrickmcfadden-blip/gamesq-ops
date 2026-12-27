@@ -7,7 +7,7 @@ import type { ActivityItem, Matter, MissionControlSeed } from './types';
 const channel = /\b(?:call(?:s|ing)?|phone|text(?:s|ing)?|sms|e-?mail(?:s)?|voicemail|contact(?:ed)?|messages?|reach)\b/i;
 const direction = /\b(?:no|not|never|don['’]t|only|after|before|between|prefer\w*|avoid|stop|hold|pause|instead|except|until|restrict\w*)\b/i;
 const promise = /\b(?:promis(?:e|ed)|ask about|remember to ask|check in on)\b/i;
-const contactCue = (body: string) => channel.test(body) && direction.test(body);
+export const contactCue = (body: string) => channel.test(body) && direction.test(body);
 
 export const preferenceLabels = {
   phone: 'Calls only',

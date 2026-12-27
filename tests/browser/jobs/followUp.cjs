@@ -28,6 +28,7 @@ module.exports = async function followUp({ page, other, db, calls, assert, scena
     assert.equal(await person.locator('a[href^="tel:"]').count(), 0);
     const original = plan.locator('blockquote').filter({ hasText: expected.promise });
     assert((await original.innerText()).includes(expected.preference));
+    assert.equal((await original.locator('mark').allTextContents()).join('').trim(),expected.preference);
     assert.equal(await recorded('Last conversation').innerText(), display(expected.lastReached));
     const fileNote = plan.locator('blockquote').filter({ hasText: expected.provider });
     const text = await fileNote.innerText();

@@ -1,6 +1,10 @@
 import type { Task } from './types';
 import type { SaveStatus } from '@/components/save-status';
 
+// A verified stale snapshot is different from a write with a missing receipt.
+export class StaleTask extends Error {
+  constructor(readonly current: Task) { super('Task changed. Review the saved task before acting.'); }
+}
 export const taskColumns = 'id,matter_id,title,owner,due_at,priority,status';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const statuses = ['open', 'in_progress', 'waiting', 'done'];
@@ -146,7 +150,17 @@ export class TaskSaves {
       this.deps.onStatus({ type: 'saving', message: 'Verifying task save…' });
       const saved = await send();
       await this.finish(marker, saved); this.error = ''; return true;
-    } catch {
+    } catch (error) {
+      if (submitted && kind==='status' && error instanceof StaleTask && error.current.id===task.id && error.current.matterId===task.matterId) {
+        try {
+          await this.identity();
+          this.persist(this.records.filter(r=>r.id!==task.id));
+          this.deps.onTask(error.current);
+          this.error='The task changed on another screen. No status change was made. Review the updated task.';
+          this.deps.onStatus({type:'error',message:this.error});
+          return false;
+        } catch { /* Keep the journal if the new state cannot be verified. */ }
+      }
       this.error = submitted ? 'Task save is unconfirmed. Read the same task again before another attempt. No automatic retry was sent.' : 'Task save was not started. Recovery storage or account checks failed.';
       if (!submitted) this.ready = false;
       if (this.active) this.deps.onStatus({ type: 'error', message: this.error });

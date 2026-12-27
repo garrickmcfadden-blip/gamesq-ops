@@ -8,12 +8,19 @@ import { useMissionControl } from '@/lib/store';
 
 const status: Record<AlertState, string> = {
   checking: 'Checking support…',
-  unsupported: 'Unavailable in this browser or device.',
-  blocked: 'Blocked. Check notification permissions in this site’s browser settings.',
-  off: 'Off',
-  asking: 'Waiting for your permission…',
-  dismissed: 'Off. Permission was not granted.',
+  unsupported: 'Unavailable',
+  blocked: 'Permission blocked',
+  off: 'Off for this tab',
+  asking: 'Awaiting permission…',
+  dismissed: 'Permission not granted',
   on: 'On for this tab',
+  failed: 'Delivery failed',
+};
+
+const guidance: Partial<Record<AlertState, string>> = {
+  unsupported: 'Unavailable in this browser or device.',
+  blocked: 'Check notification permissions in this site’s browser settings.',
+  dismissed: 'Off. Permission was not granted.',
   failed: 'Off. This device could not show the notification. Check your settings.',
 };
 
@@ -49,19 +56,22 @@ export function AgendaAlerts({today, visible}: {today: string; visible:boolean})
     };
   }, [active, today, matters, milestones, tasks, events]);
 
-  return <div className="reminder-tools"><details className="alert-disclosure">
-    <summary>Browser reminders <span>{status[state]}</span></summary>
-    <section className="agenda-alerts" aria-label="Browser reminders">
-    <div>
-      <span className="sr-only" role="status">{status[state]}</span>
-      <p id={description}>Counts of open tasks due through today, today’s events and recorded dates. One summary now, then after 8 AM local time on days with items. Keep this tab open and signed in. Delivery depends on your browser and device. Verify your calendar separately.</p>
-    </div>
-    <button type="button" aria-describedby={description}
-      disabled={['checking', 'asking', 'unsupported', 'blocked'].includes(state)}
-      onClick={() => active ? session.current?.disable() : void session.current?.enable()}>
-      {active ? 'Turn off reminders' : 'Enable reminders'}
-    </button>
-  </section></details>
+  return <section className="reminder-tools" aria-label="Reminder settings">
+    <details className="alert-disclosure">
+      <summary>Browser reminders <span role="status" data-state={state}>{status[state]}</span></summary>
+      <section className="agenda-alerts" aria-label="Browser reminders">
+        <div id={description}>
+          {guidance[state] && <p className="alert-guidance">{guidance[state]}</p>}
+          <p>Counts of open tasks due through today, today’s events and recorded dates. One summary now, then after 8 AM local time on days with items. Keep this tab open and signed in. Delivery depends on your browser and device. Verify your calendar separately.</p>
+        </div>
+        <button type="button" aria-describedby={description}
+          disabled={['checking', 'asking', 'unsupported', 'blocked'].includes(state)}
+          onClick={() => active ? session.current?.disable() : void session.current?.enable()}>
+          {active ? 'Turn off reminders' : 'Enable reminders'}
+        </button>
+      </section>
+    </details>
     {visible && <CalendarPack today={today} entries={listAgenda(matters,milestones,tasks,events,today)}/>}
-  </div>;
+    <a className="agenda-return" href="#agenda-list">Back to agenda <span aria-hidden="true">↑</span></a>
+  </section>;
 }
