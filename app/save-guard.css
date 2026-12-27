@@ -23,3 +23,29 @@
 }
 @media print{.workspace-shell .write-recovery,.workspace-shell .write-indicator{display:none}}
 .workspace-shell .write-indicator.saved{background:#12503f}
+
+.workspace-shell .task-receipt {
+  position:fixed; z-index:60; right:20px; bottom:calc(20px + env(safe-area-inset-bottom));
+  display:grid; grid-template-columns:minmax(0,1fr) auto 44px; align-items:center; gap:6px;
+  width:min(490px,calc(100vw - 40px));
+  background:#113c38; color:#fff; border:1px solid #194b42;
+  box-shadow:0 12px 42px #14234329,0 1px 4px #14234315;
+  padding:14px 8px 14px 18px;border-radius:13px;font-size:14px;line-height:1.4;
+  overflow-wrap:anywhere
+}
+.task-receipt div {min-width:0;max-height:24dvh;overflow:auto;}
+.task-receipt :is(strong,span){display:block;}
+.task-receipt span{font-size:12px;color:#b6f1dc;font-weight:560;margin-bottom:3px}
+.task-receipt p {color:#e3f2ec; font-size:13px;}
+.workspace-shell .task-receipt button {
+  background:#fff;border:1px solid transparent;color:#164d39;
+  padding-inline:12px;border-radius:8px;min-height:44px;font-weight:650
+}
+.workspace-shell .task-receipt button:last-child {font-size:21px;min-width:44px;background:transparent;color:white}
+.workspace-shell .task-receipt button:hover {background:#d5ebe0;color:#164d39}
+.workspace-shell .task-receipt button:focus-visible {outline:2px solid white!important; outline-offset:2px}
+.workspace-shell .task-receipt:focus-within {z-index:71}
+@media (max-width:560px) {
+  .workspace-shell .task-receipt {right:10px;bottom:calc(12px + env(safe-area-inset-bottom));padding:11px 4px 11px 14px;width:calc(100vw - 20px);gap:4px}
+}
+@media print{.workspace-shell .task-receipt {display:none}}

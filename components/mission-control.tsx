@@ -2,7 +2,7 @@
 
 import { ReviewLayer, ResponseReview, ReviewNotice } from '@/components/response-review';
 import { ReminderStatus } from '@/components/review-reminders';
-import { EntryWarning, SaveGuard, amountHelp, useEntrySave } from '@/components/save-guard';
+import { EntryWarning, SaveGuard, CompletionReceipt, amountHelp, useEntrySave } from '@/components/save-guard';
 import { parseMoneyAmount } from '@/lib/create-verified';
 import { useLeaveWarning } from '@/lib/use-guarded-rows';
 import { Commitments } from '@/components/commitments';
@@ -155,7 +155,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState, pendingWrites } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState, pendingWrites, dismissCompletion, lastCompletion } = useMissionControl();
 
   const [activeView, setActiveView] = useState<View>('queue');
   const [section,setSection] = useState<Section>('Overview');
@@ -375,6 +375,7 @@ export function MissionControl() {
   }, [events, selectedMatter, currentDay]);
 
   function go(view: View) {
+    dismissCompletion();
     setActiveView(view);
     setShowNewMatter(false);
     setCaptureNotice('');
@@ -396,6 +397,7 @@ export function MissionControl() {
   function selectMatter(matterId?:string, destination:Section = 'Overview', taskId?:string, focus?:string) {
     if(!matterId)return;
     const change=()=>{
+      dismissCompletion();
       if(matterId!==selectedMatter?.id) {
         setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
         contactSave.reset();waitingSave.reset();moneySave.reset();setValueDraft(undefined);
@@ -549,8 +551,9 @@ export function MissionControl() {
         <DraftShelf drafts={drafts} matters={matters} editing={activeView==='mission'&&section==='History'?selectedMatter?.id:undefined}
           open={id=>selectMatter(id,'History',undefined,'matter-note-editor')}/>
         {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
-        <SaveStatusBanner status={saveStatus} />
+        {(!lastCompletion||saveStatus.message!=='Task save verified.')&&<SaveStatusBanner status={saveStatus} />}
         <SaveGuard/>
+        <CompletionReceipt/>
         <ReviewNotice/>
         {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
           <section className="workspace-card" aria-label="Task save status" role="status">

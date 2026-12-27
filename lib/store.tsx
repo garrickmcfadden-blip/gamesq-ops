@@ -12,7 +12,7 @@ import { defaultThresholds, KPIThresholds } from '@/lib/settings';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, TaskStatus, WaitingItem } from '@/lib/types';
 import type { SaveStatus } from '@/components/save-status';
 import { supabase } from '@/lib/supabase';
-import { TaskSaves, initialTaskSaveView, type TaskSaveView } from '@/lib/task-saves';
+import { TaskSaves, taskKey, initialTaskSaveView, type TaskSaveView } from '@/lib/task-saves';
 
 interface MissionControlContextValue {
   matters: Matter[];
@@ -32,6 +32,9 @@ interface MissionControlContextValue {
   updateTaskStatus: (taskId: string, status: TaskStatus) => Promise<void>;
   createTask: (task: Omit<Task, 'id'>, source: 'matter' | 'queue' | 'brief') => Promise<boolean>;
   taskSaves: TaskSaveView;
+  lastCompletion?:{task:Task;before:TaskStatus};
+  dismissCompletion:()=>void;
+  undoCompletion:()=>Promise<void>;
   applyTeamTasks: (expected:Task[], fresh:Task[])=>boolean;
   pendingWrites: boolean;
   confirmedEdit?:string;
@@ -121,6 +124,8 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
   const [hydrated, setHydrated] = useState(false);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>({ type: 'idle' });
   const [taskSaves, setTaskSaves] = useState<TaskSaveView>(initialTaskSaveView);
+  const [lastCompletion,setLastCompletion]=useState<{task:Task;before:TaskStatus}>();
+  const dismissCompletion=useCallback(()=>setLastCompletion(undefined),[]);
   const taskController = useRef<TaskSaves | null>(null);
   const taskRows = useRef(tasks);
   const taskReadGeneration = useRef(0);
@@ -260,6 +265,22 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
 
   const value = useMemo<MissionControlContextValue>(() => ({
     matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, hydrated, saveStatus, taskSaves, reviewMoves,
+    lastCompletion,dismissCompletion,
+    undoCompletion:async()=>{
+      if(!lastCompletion)return;
+      const {task,before}=lastCompletion;
+      const current=taskRows.current.find(t=>t.id===task.id);
+      if(!current||current.status!=='done'||taskKey(current)!==taskKey(task)) {
+        dismissCompletion();
+        pulseStatus({type:'error',message:'This task changed. Review the latest task list.'});
+        return;
+      }
+      if(reviewMoves.blocked(task.id)||deletingTasks.current.has(task.id)||!taskController.current||taskController.current.blocked(task.id))return;
+      taskReadGeneration.current++;
+      const restored=await taskController.current.update(task,before);
+      setLastCompletion(value=>value===lastCompletion?undefined:value);
+      if(restored)pulseStatus({type:'success',message:'Task restored to its previous status.'});
+    },
     touchState,applyTeamTasks,pendingWrites,confirmedEdit:confirmation?.text,failedMatters:matterState.failed,failedMilestones:milestoneState.failed,
     refreshIssue,retryRefresh:reloadAfterFailure,
     retrySave:(id,kind)=>{void observeEdit(kind,(kind==='matter'?retryMatter:retryMilestone)(id));},
@@ -321,7 +342,11 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       const task = taskRows.current.find(row => row.id === taskId);
       if (!task || deletingTasks.current.has(taskId) || task.status === status || !taskController.current || taskController.current.blocked(taskId)) return;
       taskReadGeneration.current += 1;
-      await taskController.current.update(task, status);
+      dismissCompletion();
+      if(await taskController.current.update(task, status) && status==='done') {
+        // Remember only the last verified completion, in this signed-in tab.
+        setLastCompletion({task:{...task,status},before:task.status});
+      }
     },
     createTask: async (task, source) => {
       if (!taskController.current || taskController.current.blocked()) return false;
@@ -523,7 +548,7 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         return true;
       } catch {pulseStatus({type:'error',message:'Money item update unconfirmed.'});return false;}
     },
-  }), [confirmation,observeEdit,applyTeamTasks,matterState.failed,milestoneState.failed,pendingWrites,refreshIssue,retryMatter,retryMilestone,saveMatter,saveMilestone,setContacts,setEvents,setMatters,setMilestones,setMoney,setWaitingOn,activity, contacts, events, hydrated, isAttorney, touchState, matters, milestones, money, pulseStatus, reloadAfterFailure, saveStatus, selectedMatterId, setThresholds, taskSaves, reviewMoves, tasks, thresholds, waitingOn]);
+  }), [lastCompletion,dismissCompletion,confirmation,observeEdit,applyTeamTasks,matterState.failed,milestoneState.failed,pendingWrites,refreshIssue,retryMatter,retryMilestone,saveMatter,saveMilestone,setContacts,setEvents,setMatters,setMilestones,setMoney,setWaitingOn,activity, contacts, events, hydrated, isAttorney, touchState, matters, milestones, money, pulseStatus, reloadAfterFailure, saveStatus, selectedMatterId, setThresholds, taskSaves, reviewMoves, tasks, thresholds, waitingOn]);
 
   if (!hydrated) return (
     <main className="mx-auto mt-24 max-w-lg rounded-2xl bg-white p-8 text-gam-blue">

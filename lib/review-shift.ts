@@ -1,5 +1,5 @@
 import { dayGap, localDay } from './calendar-day';
-import { taskCreationDue, taskKey } from './task-saves';
+import { dueKey, taskCreationDue, taskKey } from './task-saves';
 import type { Task } from './types';
 
 export type ReviewPair = { response:string; task:Task };
@@ -52,8 +52,16 @@ export function planReview(before: ReviewPair, newDay: string):ShiftPlan|undefin
   } catch { return; }
 }
 
+// A freshly edited calendar day may come back as UTC midnight. Accept
+// equivalent serializations only when the recorded calendar day also agrees.
+export function sameResponse(a:string,b:string) {
+  if(!a || !b || a.slice(0,10)!==b.slice(0,10) || !localDay(a) || !localDay(b))return false;
+  const exact=(value:string)=>dueKey(value.length===10?value+'T00:00:00Z':value);
+  try {return exact(a)===exact(b);} catch {return false;}
+}
+
 export function samePair(a: ReviewPair, b: ReviewPair) {
-  try { return a.response === b.response && taskKey(a.task) === taskKey(b.task); }
+  try { return sameResponse(a.response,b.response) && taskKey(a.task) === taskKey(b.task); }
   catch { return false; }
 }
 
@@ -75,7 +83,7 @@ export async function applyReviewChange(store:ShiftStore, plan:ShiftPlan):Promis
   if (!samePair(original,before)) return {state:'stale',actual:original};
   const interim = { response:after.response, task:before.task };
   let accepted = false;
-  try { accepted = await store.changeResponse(matterId, before.response, after.response); } catch { /* never assume a write */ }
+  try { accepted = await store.changeResponse(matterId, original.response, after.response); } catch { /* never assume a write */ }
   const response = await read();
   if (!response) return {state:'unknown'};
   if (samePair(response,before)) return {state:'unchanged',actual:response};

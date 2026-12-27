@@ -9,6 +9,26 @@ const direction = /\b(?:no|not|never|don['’]t|only|after|before|between|prefer
 const promise = /\b(?:promis(?:e|ed)|ask about|remember to ask|check in on)\b/i;
 export const contactCue = (body: string) => channel.test(body) && direction.test(body);
 
+// Style the original sentences in place. A note timestamp never supplies a
+// promise date. Keep the separator with its sentence so the quote is lossless.
+export function callNoteSections(body: string) {
+  const sections: { promise: boolean; lines: { text: string; contact: boolean }[] }[] = [];
+  for (const text of body.split(/(?<=[.!?]\s)|(?<=\n)/u)) {
+    const contact = contactCue(text);
+    const highlight = !contact && promise.test(text);
+    const last = sections.at(-1);
+    const line = { text, contact };
+    if (last?.promise === highlight) last.lines.push(line);
+    else sections.push({ promise: highlight, lines: [line] });
+  }
+  // A restriction may span sentences. Keep the entire caution together
+  // whenever no single sentence contains both the channel and instruction.
+  if (contactCue(body) && !sections.some(s => s.lines.some(line => line.contact))) {
+    return [{ promise: false, lines: [{ text: body, contact: false }] }];
+  }
+  return sections;
+}
+
 export const preferenceLabels = {
   phone: 'Calls only',
   noText: 'No texts',

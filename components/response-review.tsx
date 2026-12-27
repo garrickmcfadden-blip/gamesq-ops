@@ -141,7 +141,7 @@ export function ResponseReview({matter,response}:{matter:Matter;response?:string
     setSelected(undefined);
     requestAnimationFrame(()=>{if(trigger.current?.isConnected)trigger.current.focus();else box.current?.focus();});
   }
-  const success=saved && saved.response===response && reviews.some(t=>t.id===saved.task.id&&samePair(saved,{task:t,response}));
+  const success=saved && reviews.some(t=>t.id===saved.task.id&&samePair(saved,{task:t,response}));
   return <section ref={box} className="response-review" tabIndex={-1} id="response-review" aria-label="Response and review">
     <header><h3>Discovery responses due</h3><time dateTime={response.slice(0,10)}>{dayLabel(response)}</time></header>
     <p>Open tasks before this recorded date. Select only the review that should move with it. Verify these intervals separately from court rules.</p>

@@ -1,6 +1,6 @@
 import { fetchTaskRecord } from './db';
 import { supabase } from './supabase';
-import type { ShiftStore } from './review-shift';
+import { sameResponse, type ShiftStore } from './review-shift';
 import { isOpenMatter } from './open-matter';
 
 // All queries go through the already signed-in user's existing permissions.
@@ -27,7 +27,7 @@ export const reviewStorage: ShiftStore = {
       .eq('matter_id',matterId).eq('discovery_responses_due_at',previous)
       .select('matter_id,discovery_responses_due_at');
     if (error) throw error;
-    return data?.length===1 && data[0]?.matter_id===matterId && data[0]?.discovery_responses_due_at===value;
+    return data?.length===1 && data[0]?.matter_id===matterId && sameResponse(data[0]?.discovery_responses_due_at,value);
   },
   async changeTask(previous, after) {
     const {error} = await supabase.from('tasks').update({due_at:after.due})

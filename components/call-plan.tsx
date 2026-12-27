@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAttorneyView } from '@/components/auth-gate';
 import { localDay } from '@/lib/calendar-day';
-import { buildCallPlan, contactCue, preferenceEntry, preferenceLabels, type Preference } from '@/lib/call-plan';
+import { buildCallPlan, callNoteSections, preferenceEntry, preferenceLabels, type Preference } from '@/lib/call-plan';
 import type { BriefRow } from '@/lib/daily-brief';
 import { historyDate } from '@/lib/matter-history';
 import { isOpenMatter } from '@/lib/open-matter';
@@ -104,12 +104,15 @@ function Plan({ row, today, onHistory, onTask }: Props) {
     {state === 'unconfirmed' && <div role="alert">Save unconfirmed. Reload and check this matter’s history before trying again.</div>}
     <div role="status">{state === 'saved' && 'Preference saved. No contact logged.'}</div>
     {notes.map(note => <div className="call-source" data-contact={note.contact} key={note.id}>
-      <small>{note.contact && note.promise ? 'Contact and promise' : note.contact ? 'Check contact wording' : note.promise ? 'Promise' : 'File note'}
-        {' · '}{note.day ? <time dateTime={note.day}>{historyDate(note.day)}</time> : 'Check note date'}</small>
-      <blockquote tabIndex={note.body.length > 240 ? 0 : undefined}>{note.contact
-        ? note.body.split(/(?<=[.!?])(?=\s)|(?<=\n)/u).map((line,i)=>contactCue(line)
-          ? <mark key={i}>{line}</mark> : line)
-        : note.body}</blockquote>
+      <small>
+        {note.contact && <span className="sr-only">Check contact wording. </span>}
+        {note.day ? <>Note recorded <time dateTime={note.day}>{historyDate(note.day)}</time></> : 'Check note date'}
+      </small>
+      <blockquote tabIndex={note.body.length > 180 || note.body.split('\n', 7).length > 6 ? 0 : undefined}>{callNoteSections(note.body).map((section, i) =>
+        <span className="call-passage" key={i} data-promise={section.promise}>
+          {section.lines.map(({ text, contact }, j) => contact ? <mark key={j}>{text}</mark>
+            : section.promise ? <span key={j}>{text}</span> : text)}
+        </span>)}</blockquote>
     </div>)}
     {requests.map(request => <div className="call-wait" key={request.id}>
       <small>Open request · {request.waitingOn || 'Party unspecified'}</small>

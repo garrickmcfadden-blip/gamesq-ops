@@ -1,6 +1,6 @@
 'use client';
 
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useMissionControl} from '@/lib/store';
 import {useLeaveWarning} from '@/lib/use-guarded-rows';
 
@@ -61,5 +61,30 @@ export function SaveGuard() {
       <strong>{matters.find(m=>m.id===id)?.client||'File unavailable'}</strong>
       <button type="button" onClick={()=>retrySave(id,kind)}>Retry {kind} save</button>
     </div>)}
+  </aside>;
+}
+
+export function CompletionReceipt() {
+  const {lastCompletion,dismissCompletion,undoCompletion,taskSaves,matters,reviewMoves,tasks}=useMissionControl();
+  useEffect(()=>{
+    if(!lastCompletion)return;
+    const timer=window.setTimeout(dismissCompletion,30000);
+    return ()=>window.clearTimeout(timer);
+  },[lastCompletion,dismissCompletion]);
+  if(!lastCompletion)return null;
+  const {task}=lastCompletion;
+  const row=tasks.find(row=>row.id===task.id&&row.status==='done'&&row.matterId===task.matterId);
+  const matter=matters.find(m=>m.id===task.matterId);
+  if(!row||!matter)return null;
+  const blocked=!taskSaves.ready||taskSaves.busy||reviewMoves.blocked(task.id)||
+    taskSaves.recovery.length>=32||taskSaves.recovery.some(r=>r.id===task.id);
+  return <aside className="task-receipt" role="status" aria-label="Task completed">
+    <div>
+      <span>Task save verified.</span>
+      <strong>{task.title}</strong>
+      <p>{matter.client} · Marked done. Other work is unchanged.</p>
+    </div>
+    <button type="button" aria-label="Undo task completion" disabled={blocked} onClick={()=>void undoCompletion()}>Undo</button>
+    <button type="button" aria-label="Dismiss task confirmation" onClick={dismissCompletion}>×</button>
   </aside>;
 }

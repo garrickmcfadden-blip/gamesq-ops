@@ -96,3 +96,18 @@ test('A paused response move preserves stored timestamp precision',()=>{
   assert.equal(planned.after.response,j.input.movedDay+'T00:00:00+00:00');
   assert.match(planned.after.task.due,/\.321987Z$/);
 });
+
+test('Accept the same date saved at UTC midnight while guarding every other change',async()=>{
+  const {sameResponse}=require('../lib/review-shift');
+  const {plan,store,actual,j}=model();
+  actual.response+='T00:00:00+00:00';
+  const change=store.changeResponse;
+  store.changeResponse=async(id,prior,next)=>change(id,prior,next+'T00:00:00.000000+00:00');
+  const verified=await applyReviewChange(store,plan);
+  assert.equal(verified.state,'verified');
+  assert(samePair(plan.after,verified.actual));
+  assert.equal(sameResponse(j.input.movedDay,j.input.movedDay+'T00:00:00.000001Z'),false);
+  assert.equal(sameResponse('2027-05-20T00:00:00Z','2027-05-19T17:00:00-07:00'),false);
+  assert.equal(sameResponse('No due date','No due date'),false);
+  assert.equal(sameResponse('2027-02-29','2027-02-29'),false);
+});
