@@ -455,6 +455,14 @@ export function MissionControl() {
 
   function discardIntake() {
     if (!intake.dirty) return intake.discard();
+    if (intake.contactPending) {
+      setConfirmAction({
+        title: 'Clear contact draft?', confirmLabel: 'Clear contact draft',
+        message: 'The matter stays saved. The contact may already be on file. Check the saved contacts before adding another.',
+        action: intake.discard,
+      });
+      return;
+    }
     setConfirmAction({
       title: 'Discard this intake?', confirmLabel: 'Discard intake',
       message: intake.unconfirmed
@@ -559,7 +567,7 @@ export function MissionControl() {
               {activeView==='directory' && <button id="intake-toggle" aria-expanded={intake.shown} onClick={intake.toggle}>
                 {intake.shown?'Hide intake':intake.unconfirmed?'Check intake':intake.saving?'Saving intake…':intake.dirty?'Resume intake':'New matter'}
               </button>}
-              <button className="desk-primary" onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
+              <button className={activeView==='directory' && intake.shown ? '' : 'desk-primary'} onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
             </div>
           </div>
         </header>
@@ -684,10 +692,10 @@ export function MissionControl() {
           <div id="directory-intake" tabIndex={-1} role="region" aria-label="Intake draft">
             <MatterIntake value={intake.draft} change={intake.change} matters={matters}
               open={id=>selectMatter(id)} submit={intake.submit} saving={intake.saving}
-              invalid={intake.invalid} unconfirmed={intake.unconfirmed} retry={intake.submit} discard={discardIntake} />
+              invalid={intake.invalid} contactPending={intake.contactPending} unconfirmed={intake.unconfirmed} retry={intake.submit} discard={discardIntake} />
           </div>
         ) : intake.saved && !intake.dirty &&
-          <IntakeNext matter={intake.saved} open={()=>selectMatter(intake.saved?.id)}
+          <IntakeNext matter={intake.saved} checkContact={intake.checkContact} open={()=>selectMatter(intake.saved?.id)}
             addContact={()=>selectMatter(intake.saved?.id,'Details',undefined,'intake-contact-phone')}
             follow={()=>{if(intake.saved) scheduleIntake(intake.saved);}} dismiss={intake.forget}/>
         }

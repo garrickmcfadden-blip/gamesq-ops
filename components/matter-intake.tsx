@@ -6,11 +6,15 @@ import { intakeMatches } from '@/lib/intake-matches';
 import type { MatterIntake as IntakeInput } from '@/lib/intake-receipt';
 import type { Matter } from '@/lib/types';
 
-export type IntakeFields = Required<Omit<IntakeInput, 'id'>>;
+export type IntakeFields = Required<Omit<IntakeInput, 'id'>> & {
+  clientPhone: string;
+  clientEmail: string;
+};
 
 export function blankIntake(): IntakeFields {
   return {
-    client: '', title: '', nextAction: '', owner: 'Garrick', incidentDate: '', claimNumber: '',
+    client: '', title: '', clientPhone: '', clientEmail: '', nextAction: '', owner: 'Garrick',
+    incidentDate: '', claimNumber: '',
     stage: 'Intake', priority: 'medium', status: '', blocker: '', adjusterName: '',
     adjusterPhone: '', statute: '', projectedValue: '',
   };
@@ -30,6 +34,7 @@ type IntakeProps = {
   saving: boolean;
   invalid: boolean;
   unconfirmed: boolean;
+  contactPending: boolean;
   retry: () => void;
   discard: () => void;
 };
@@ -77,35 +82,42 @@ function MatchRow({ match, open, draftDate }: {
   </li>;
 }
 
-export function MatterIntake({ value, change, matters, open, submit, saving, invalid, unconfirmed, retry, discard }: IntakeProps) {
+export function MatterIntake({ value, change, matters, open, submit, saving, invalid, unconfirmed, contactPending, retry, discard }: IntakeProps) {
   const id = useId();
   const [attempted, setAttempted] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const [emailInvalid, setEmailInvalid] = useState(false);
   const [approved, setApproved] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(Boolean(value.status || value.blocker || value.adjusterName ||
     value.adjusterPhone || value.statute || value.projectedValue));
   const recovery = useRef<HTMLHeadingElement>(null);
+  const retryContact = useRef<HTMLButtonElement>(null);
   const comparison = useRef<HTMLHeadingElement>(null);
-  const matches = useMemo(() => intakeMatches(matters, value.client, value.claimNumber),
-    [matters, value.client, value.claimNumber]);
+  // The saved matter itself would match its own draft during the contact save.
+  const matches = useMemo(() => contactPending ? [] : intakeMatches(matters, value.client, value.claimNumber),
+    [contactPending, matters, value.client, value.claimNumber]);
 
   // Acknowledgment belongs to this proposed file and the exact records reviewed.
   const reviewKey = JSON.stringify([value.client, value.title, value.incidentDate, value.claimNumber,
     matches.map(({ matter: m }) => [m.id, m.client, m.title, m.incidentDate, m.claimNumber, m.status, m.archived])]);
   const reviewPending = matches.length > 0 && approved !== reviewKey;
-  const locked = saving || unconfirmed;
+  const locked = saving || unconfirmed || contactPending;
   const clientMissing = !value.client.trim();
   const titleMissing = !value.title.trim();
+  const phoneInvalid = !!value.clientPhone.trim() && !/\p{Nd}/u.test(value.clientPhone);
 
   useEffect(() => {
-    if (unconfirmed && !saving) recovery.current?.focus();
-  }, [unconfirmed, saving]);
+    if (!unconfirmed || saving) return;
+    if (contactPending) retryContact.current?.focus();
+    else recovery.current?.focus();
+  }, [contactPending, unconfirmed, saving]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locked || reviewPending || invalid) return;
     setAttempted(true);
-    if (clientMissing || titleMissing) {
-      document.getElementById(id + (clientMissing ? '-client' : '-title'))?.focus();
+    if (clientMissing || titleMissing || phoneInvalid) {
+      document.getElementById(id + (clientMissing ? '-client' : titleMissing ? '-title' : '-clientPhone'))?.focus();
       return;
     }
     if (event.currentTarget.reportValidity()) submit();
@@ -114,8 +126,12 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
   function field(key: Exclude<keyof IntakeFields, 'stage' | 'priority'>, label: string, hint?: string) {
     const control = id + '-' + key;
     const date = key === 'incidentDate' || key === 'statute';
+    const phone = key === 'clientPhone' || key === 'adjusterPhone';
+    const email = key === 'clientEmail';
     const error = key === 'client' && attempted && clientMissing ? 'Enter the client’s name.'
       : key === 'title' && attempted && titleMissing ? 'Enter a matter title.'
+      : key === 'clientPhone' && (attempted || phoneTouched) && phoneInvalid ? 'Enter a phone number with digits or leave this blank.'
+      : email && emailInvalid ? 'Enter an email address like name@example.com or leave this blank.'
       : key === 'projectedValue' && invalid ? 'Enter a dollar amount like 1,250.50 or leave this blank.'
       : '';
     const required = key === 'client' || key === 'title';
@@ -126,13 +142,19 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
         <label htmlFor={control}>{label}</label>
         {required && <small aria-hidden="true">Required</small>}
       </div>
-      <input id={control} type={date ? 'date' : key === 'adjusterPhone' ? 'tel' : 'text'}
+      <input id={control} type={date ? 'date' : phone ? 'tel' : email ? 'email' : 'text'}
         required={required} value={value[key]} max={date ? '9999-12-31' : undefined}
         inputMode={key === 'projectedValue' ? 'decimal' : undefined}
-        spellCheck={key === 'claimNumber' ? false : undefined}
+        spellCheck={email || key === 'claimNumber' ? false : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={error || hint ? control + '-hint' : undefined}
+        onBlur={event => {
+          if (key === 'clientPhone') setPhoneTouched(true);
+          if (email) setEmailInvalid(event.currentTarget.validity.typeMismatch);
+        }}
+        onInvalid={email ? () => setEmailInvalid(true) : undefined}
         onChange={event => {
+          if (email && emailInvalid) setEmailInvalid(event.currentTarget.validity.typeMismatch);
           if (required || key === 'incidentDate' || key === 'claimNumber') setApproved(null);
           change({ ...value, [key]: event.target.value });
         }}/>
@@ -141,10 +163,10 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
           comparison.current?.focus({preventScroll:true});
           comparison.current?.scrollIntoView({block:'start'});
         }}>
-        <span>{matches.length} possible {matches.length === 1 ? 'match' : 'matches'}</span>
+        <span>{key === 'claimNumber' ? 'Claim on file' : matches.length + (matches.length === 1 ? ' possible match' : ' possible matches')}</span>
         <span>Compare <span aria-hidden="true">↓</span></span>
       </button>}
-      {showMatches && key === 'client' && <p>Opening a match keeps your draft in this tab.</p>}
+      {showMatches && key === 'client' && <p>Your draft stays in this tab. Return via Matters → Resume intake.</p>}
       {(error || hint) && <p id={control + '-hint'} role={error ? 'alert' : undefined}>{error || hint}</p>}
     </div>;
   }
@@ -155,13 +177,21 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
       <p>Leave unknown details blank.</p>
     </header>
 
-    {unconfirmed && <section className="intake-recovery">
-      <div role="alert">
-        <h3 ref={recovery} tabIndex={-1}>Creation unconfirmed</h3>
-        <p>The matter may already exist. Retry the original save to check it. Your entries stay locked until you confirm the save or discard the draft.</p>
+    {contactPending && (saving || !unconfirmed) ? <p className="intake-contact-saving" role="status">
+      <strong>Matter saved</strong> <span>Saving client contact…</span>
+    </p> : unconfirmed && <section className="intake-recovery">
+      <div role="alert" aria-labelledby={id + '-recovery'}>
+        <h3 id={id + '-recovery'} ref={recovery} tabIndex={-1}>
+          {contactPending ? 'Matter saved · Contact unconfirmed' : 'Creation unconfirmed'}
+        </h3>
+        <p id={id + '-recovery-help'}>{contactPending
+          ? 'Retry only the client contact. Clearing the contact draft leaves the saved matter unchanged.'
+          : 'The matter may already exist. Retry the original save to check it. Your entries stay locked until you confirm the save or discard the draft.'}</p>
       </div>
-      <button type="button" disabled={saving} onClick={retry}>{saving ? 'Checking…' : 'Retry original save'}</button>
-      <button type="button" disabled={saving} onClick={discard}>Discard draft</button>
+      <button type="button" disabled={saving} onClick={retry} ref={retryContact} aria-describedby={id + '-recovery-help'}>
+        {contactPending ? 'Retry client contact' : saving ? 'Checking…' : 'Retry original save'}
+      </button>
+      <button type="button" disabled={saving} onClick={discard}>{contactPending ? 'Clear contact draft' : 'Discard draft'}</button>
     </section>}
 
     <fieldset disabled={locked}>
@@ -169,7 +199,12 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
       <div className="intake-start">
         {field('client', 'Client name')}
         {field('title', 'Matter title')}
-        {field('nextAction', 'Next action', 'To schedule a task, choose Set follow-up after saving.')}
+        <div className="intake-contact" role="group" aria-label="Optional client contact" aria-describedby={id + '-contact-help'}>
+          {field('clientPhone', 'Client phone')}
+          {field('clientEmail', 'Client email')}
+          <p id={id + '-contact-help'}>Optional. Saving either field creates a shared client contact. No message is sent.</p>
+        </div>
+        {field('nextAction', 'Next action', 'This note creates no task. After saving, choose Set follow-up.')}
         {field('owner', 'Owner')}
       </div>
     </fieldset>
@@ -225,7 +260,7 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
 
     {!unconfirmed && matches.length > 0 && <fieldset className="intake-matches" disabled={saving}>
       <legend className="sr-only">Review possible matches</legend>
-      <h3 ref={comparison} tabIndex={-1}>{matches.length === 1 ? '1 possible match' : `${matches.length} possible matches`}</h3>
+      <h3 ref={comparison} tabIndex={-1}>{matches.length === 1 ? 'Compare the existing file' : 'Compare the existing files'}</h3>
       <p>Opening a file keeps this draft. Return to Matters and choose Resume intake.</p>
       <ul>{matches.map(match => <MatchRow key={match.matter.id} match={match} open={open} draftDate={value.incidentDate}/>)}</ul>
       <label>
@@ -235,7 +270,7 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
       </label>
     </fieldset>}
 
-    {!unconfirmed && <footer>
+    {!unconfirmed && !contactPending && <footer>
       <p role="status">{saving ? 'Saving matter…' : invalid ? 'Check the projected value in More details.'
         : reviewPending ? 'Check the existing files before creating another matter.' : ''}</p>
       <div>

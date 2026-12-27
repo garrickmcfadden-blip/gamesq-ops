@@ -49,7 +49,8 @@ async function inspect(viewport, role) {
     assert((await matches.innerText()).includes('Same name and claim'));
     assert(await submit.isDisabled());
     const jump=button(form,/1 possible match Compare/);
-    assert.equal(await jump.count(),2);
+    assert.equal(await jump.count(),1);
+    assert.equal(await button(form,/Claim on file Compare/).count(),1);
     await field(form,'Incident date').fill('2023-06-22');
     await jump.first().click();
     assert(await matches.getByRole('heading').evaluate(el=>document.activeElement===el));

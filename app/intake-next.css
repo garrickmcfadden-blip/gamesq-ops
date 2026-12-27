@@ -41,3 +41,5 @@
   .intake-next { padding: 13px 14px; }
   .intake-finish button { flex: 1 0 auto; }
 }
+.intake-finish p[role=alert] { font-weight: 590; color: #87330b; }
+.intake-finish .intake-contact-confirmed { color: #1e634e; font-weight: 570; }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMissionControl } from '@/lib/store';
 import { parseMoneyAmount } from '@/lib/create-verified';
 import { isOpenMatter } from '@/lib/open-matter';
@@ -11,13 +11,19 @@ import { useEntrySave } from './save-guard';
 // The draft and any unverified write share the lifetime of the signed-in tab.
 // Inspecting a possible match must not turn a retry into a second insert.
 export function useIntake() {
-  const { createMatter, matters } = useMissionControl();
+  const { createMatter, createContact, matters } = useMissionControl();
   const [draft, setDraft] = useState(blankIntake);
   const [shown, setShown] = useState(false);
   const [savedId, setSavedId] = useState('');
   const saved = savedId ? matters.find(m => m.id === savedId) : undefined;
   const write = useEntrySave();
   const snapshot = useRef<IntakeFields>();
+  const contactWrite = useEntrySave();
+  const [contactFor, setContactFor] = useState('');
+  const [checkId, setCheckId] = useState('');
+  const started = useRef('');
+  const unconfirmed = write.failed || contactWrite.failed;
+  const saving = write.busy || (!!contactFor && !contactWrite.failed);
   const dirty = hasIntakeChanges(draft);
   const invalid = parseMoneyAmount(draft.projectedValue) === undefined;
 
@@ -30,46 +36,90 @@ export function useIntake() {
 
   function toggle() {
     setShown(!shown);
-    if (!shown) focus(write.failed ? '.intake-recovery h3' : '#directory-intake');
+    if (!shown) focus(unconfirmed ? '.intake-recovery button' : '#directory-intake');
     else focus('#intake-toggle');
   }
 
-  function discard() {
-    if (write.busy) return;
+  function reset() {
     snapshot.current = undefined;
+    started.current = '';
     write.reset();
+    contactWrite.reset();
+    setContactFor('');
     setDraft(blankIntake());
     setShown(false);
-    focus('#intake-toggle');
   }
 
+  function finish(id: string) {
+    reset();
+    setSavedId(id);
+    focus('#intake-confirmed');
+  }
+
+  function discard() {
+    if (saving) return;
+    reset();
+    // A lost contact receipt could still mean the contact was inserted.
+    // Keep the verified file accessible without claiming the contact is absent.
+    if (contactFor) setCheckId(contactFor);
+    focus(contactFor ? '#intake-confirmed' : '#intake-toggle');
+  }
+
+  function saveContact() {
+    const original = snapshot.current;
+    if (!contactFor || !original || contactWrite.busy) return;
+    const file = matters.find(m => m.id === contactFor);
+    void contactWrite.submit(async id => {
+      if (!file || file.archived || file.client !== original.client || file.title !== original.title ||
+          (file.claimNumber || '') !== original.claimNumber) return false;
+      return createContact({
+        id, matterId: contactFor, name: original.client, role: 'client',
+        phone: original.clientPhone.trim(), email: original.clientEmail.trim(),
+      });
+    }, () => finish(contactFor));
+  }
+
+  // The existing contact writer checks the loaded matter list. Wait for the
+  // confirmed file to render. A failure needs an explicit, same-ID retry.
+  useEffect(() => {
+    if (!contactFor || started.current === contactFor) return;
+    started.current = contactFor;
+    saveContact();
+  });
+
   function submit() {
-    if (write.busy || invalid || !draft.title.trim() || !draft.client.trim()) return;
+    if (saving || invalid || !draft.title.trim() || !draft.client.trim()) return;
+    if (contactFor) {
+      if (contactWrite.failed) saveContact();
+      return;
+    }
     const original = snapshot.current ?? {
       ...draft, client: draft.client.trim(), title: draft.title.trim(), claimNumber: draft.claimNumber.trim(),
     };
     snapshot.current = original;
+    const { clientPhone, clientEmail, ...matter } = original;
     let saved = '';
     void write.submit(async id => {
       saved = id;
-      return createMatter({ ...original, id });
+      return createMatter({ ...matter, id });
     }, () => {
-      snapshot.current = undefined;
-      setDraft(blankIntake());
+      setCheckId('');
+      if (!clientPhone.trim() && !clientEmail.trim()) return finish(saved);
       setSavedId(saved);
-      setShown(false);
-      focus('#intake-confirmed');
+      setContactFor(saved);
     });
   }
 
   return {
     draft, change: (next: IntakeFields) => { if (!snapshot.current) setDraft(next); },
     shown, toggle, hide: () => setShown(false), invalid, submit, discard, saved, forget: () => setSavedId(''),
-    dirty: dirty || write.locked, unconfirmed: write.failed, saving: write.busy,
+    dirty: dirty || write.locked || !!contactFor, unconfirmed, saving, contactPending: !!contactFor,
+    checkContact: !!checkId && savedId === checkId,
   };
 }
 
-export function IntakeNext({matter, open, addContact, follow, dismiss}: {
+export function IntakeNext({matter, open, addContact, follow, dismiss, checkContact}: {
+  checkContact: boolean;
   matter: Matter; open: () => void; addContact: () => void; follow: () => void; dismiss: () => void;
 }) {
   const { contacts, tasks } = useMissionControl();
@@ -91,10 +141,12 @@ export function IntakeNext({matter, open, addContact, follow, dismiss}: {
     <div className="intake-finish">
       <p>{!active ? 'This file is outside the open queue.' :
         task ? 'Open task on file. Check the details before adding another.' :
-        'No open task yet. Choose a due date to put the next step on the team schedule.'}</p>
+        'No open task yet. Choose Set follow-up and enter a due date for the team schedule.'}</p>
+      {checkContact && <p role="alert">Contact save unconfirmed. Verify the saved contacts after a refresh before adding another.</p>}
+      {contact && <p className="intake-contact-confirmed">Client contact on file</p>}
       <div>
         {active && !task && <button type="button" className="intake-schedule" onClick={follow}>Set follow-up</button>}
-        {active && !contact && <button type="button" onClick={addContact}>Add client contact</button>}
+        {active && !contact && !checkContact && <button type="button" onClick={addContact}>Add client contact</button>}
         <button type="button" onClick={open}>Open file <span aria-hidden="true">→</span></button>
       </div>
     </div>
