@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { CalendarPack } from './calendar-pack';
 import { listAgenda } from '@/lib/agenda';
 import { createAgendaAlerts, type AlertState } from '@/lib/agenda-alerts';
 import { useMissionControl } from '@/lib/store';
@@ -16,7 +17,7 @@ const status: Record<AlertState, string> = {
   failed: 'Off. This device could not show the notification. Check your settings.',
 };
 
-export function AgendaAlerts({today}: {today: string}) {
+export function AgendaAlerts({today, visible}: {today: string; visible:boolean}) {
   const {matters, milestones, tasks, events} = useMissionControl();
   const [state, setState] = useState<AlertState>('checking');
   const session = useRef<ReturnType<typeof createAgendaAlerts> | null>(null);
@@ -48,7 +49,7 @@ export function AgendaAlerts({today}: {today: string}) {
     };
   }, [active, today, matters, milestones, tasks, events]);
 
-  return <details className="alert-disclosure">
+  return <div className="reminder-tools"><details className="alert-disclosure">
     <summary>Browser reminders <span>{status[state]}</span></summary>
     <section className="agenda-alerts" aria-label="Browser reminders">
     <div>
@@ -60,5 +61,7 @@ export function AgendaAlerts({today}: {today: string}) {
       onClick={() => active ? session.current?.disable() : void session.current?.enable()}>
       {active ? 'Turn off reminders' : 'Enable reminders'}
     </button>
-  </section></details>;
+  </section></details>
+    {visible && <CalendarPack today={today} entries={listAgenda(matters,milestones,tasks,events,today)}/>}
+  </div>;
 }

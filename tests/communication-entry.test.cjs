@@ -126,3 +126,13 @@ test('abandoning a review stops further file reads and does not publish stale re
   assert.equal(await reviewMailDates([first,first], day, controller.signal),undefined);
   assert.equal(reads,1);
 });
+
+test('clients, internal work and carrier replies stay separate on Today',()=>{
+  const from = text => ({id:'synthetic', ...communicationEntry('x','text','Inbound',day,text,day)});
+  for(const party of ['Provider','Carrier','Other']) {
+    assert.equal(latestInboundSinceAttempt([from('['+party+'] reply')],'x',day,day),undefined);
+  }
+  for(const order of [[from('[Client] Confirmed'),from('Unknown')],[from('Unknown'),from('[Client] Confirmed')]]) {
+    assert.deepEqual(latestInboundSinceAttempt(order,'x',day,day),{day,label:'Inbound text from client'});
+  }
+});

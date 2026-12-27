@@ -51,8 +51,8 @@ function NextStep({ matter, next, today, onOpen }: Pick<DirectoryProps, 'today' 
       onOpen(matter.id, 'Tasks', task.id);
     }}>
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-        <rect x="2.5" y="2.5" width="15" height="15" rx="3.5"/>
-        <path d="m6.3 10 2.5 2.5 5-5" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M5 4H3v13h14V9" strokeLinecap="round" strokeLinejoin="round"/>
+        <path d="M8 12 17 3m-7 0h7v7" strokeLinecap="round" strokeLinejoin="round"/>
       </svg>
       <span>
         <span className="sr-only">Open task for {matter.client} </span>

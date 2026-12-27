@@ -1,4 +1,6 @@
 'use client';
+import { CallPlan } from '@/components/call-plan';
+import { requiresContactReview } from '@/lib/call-plan';
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { latestInboundSinceAttempt } from '@/lib/communication-entry';
@@ -127,15 +129,16 @@ const reviewQuestions = {
   ],
 };
 
-function Actions({ row, initial, inbound, today, open, notify }: {
+function Actions({ row, initial, inbound, today, open, onTask, notify }: {
   inbound?: {day:string; label:string};
   initial?: Reminder;
   row: BriefRow;
   today: string;
+  onTask: (id:string) => void;
   open: (id: string, section?: 'History'|'Care') => void;
   notify: (message: string) => void;
 }) {
-  const { taskSaves, createTask, recordTouch, touchState, contacts } = useMissionControl();
+  const { taskSaves, createTask, recordTouch, touchState, contacts, activity } = useMissionControl();
   const { matter, history } = row;
   const [kind, setKind] = useState<TouchKind | ''>('');
   const [date, setDate] = useState(today);
@@ -186,9 +189,10 @@ function Actions({ row, initial, inbound, today, open, notify }: {
         <summary>Questions for this stage</summary>
         {reviewQuestions[matter.stage]?.map(question => <p key={question}>{question}</p>)}
       </details>
+      <CallPlan key={matter.id} row={row} today={today} onTask={onTask} onHistory={()=>open(matter.id,'History')}/>
       <div className="brief-links">
         <button type="button" onClick={() => open(matter.id)}>Open matter</button>
-        {call && <a href={'tel:' + call.number}>{call.phone}</a>}
+        {call && !inbound && !requiresContactReview(matter,activity,today) && <a href={'tel:' + call.number}>{call.phone}</a>}
       </div>
     </div>
     <div className="brief-detail">
@@ -242,8 +246,9 @@ function Actions({ row, initial, inbound, today, open, notify }: {
   </div>;
 }
 
-export function DailyBrief({ today, open, flags, dueToday }: {
+export function DailyBrief({ today, open, onTask, flags, dueToday }: {
   today: string;
+  onTask: (id:string) => void;
   open: (id: string, section?: 'History'|'Care') => void;
   flags: number;
   dueToday: number;
@@ -276,7 +281,7 @@ export function DailyBrief({ today, open, flags, dueToday }: {
       <a className="brief-jump" href="#team-queue">
         <span><strong>{flags}</strong> high priority</span>
         <span><strong>{dueToday}</strong> due today</span>
-        <span className="brief-jump-text">Tasks &amp; deadlines ↓</span>
+        <span className="brief-jump-text">Team schedule ↑</span>
       </a>
     </div>
     <div className="brief-tabs" role="group" aria-label="Filter by follow-up">
@@ -362,13 +367,13 @@ export function DailyBrief({ today, open, flags, dueToday }: {
           </span>
           <span className="brief-action">{expanded?'Close':'Review'}<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></span>
         </button>
-        {call && !inbound && <a className="brief-call" href={'tel:' + call.number}
+        {call && !inbound && !requiresContactReview(matter,activity,today) && <a className="brief-call" href={'tel:' + call.number}
           aria-label={'Call ' + matter.client + ' at ' + call.phone} title={'Call ' + call.phone}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
             <path d="M5 3h3l2 5-2 2a15 15 0 0 0 6 6l2-2 5 2v3c0 1.3-1 2.2-2.3 2C10.6 20 4 13.4 3 5.3 2.8 4 3.7 3 5 3Z"/>
           </svg>
         </a>}
-        {expanded && <Actions row={row} inbound={inbound} initial={primary?.lane === 'promises' ? undefined : primary?.reminder} today={today} open={open} notify={setNotice}/>}
+        {expanded && <Actions row={row} onTask={onTask} inbound={inbound} initial={primary?.lane === 'promises' ? undefined : primary?.reminder} today={today} open={open} notify={setNotice}/>}
       </article>;
     })}
     {!shown.length && <p className="brief-empty">{query ? 'No matching matters in this view.' : 'No open matters match this filter. Check the task list and calendar separately.'}</p>}

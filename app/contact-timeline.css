@@ -1,0 +1,101 @@
+.contact-timeline {
+  container: contact-timeline / inline-size;
+  border-block: 1px solid var(--ws-line);
+  padding-block: 12px;
+  margin-bottom: 18px;
+  scroll-margin-top: 80px;
+  overflow-wrap: anywhere;
+  color: #435b77;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.contact-timeline > header, .contact-day {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px 12px;
+}
+.contact-timeline > header > div { min-width: 0; flex: 1 1 175px; }
+.workspace-shell .contact-timeline .contact-followup {
+  color: #153b69;
+  font-weight: 610;
+  padding: 6px 12px;
+  border: 1px solid #c2d0e4;
+  background: #fff;
+}
+.contact-timeline .contact-followup:hover { background: #f2f6fa; }
+.contact-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; margin-block: 12px; }
+.workspace-shell .contact-metrics button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 9px 12px;
+  text-align: left;
+  color: #405878;
+  background: #f4f7fb;
+  border: 1px solid #e3eaf3;
+  line-height: 1.35;
+  font-size: 13px;
+}
+.contact-metrics button:disabled { opacity: 1; color: #546781; }
+.contact-timeline time { font-variant-numeric: tabular-nums; }
+.contact-metrics button time, .contact-metrics button span + span {
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 620;
+}
+.contact-metrics button time { color: #11284e; }
+.workspace-shell .contact-metrics button:hover:not(:disabled) { border-color: #6f89aa; }
+.workspace-shell .contact-metrics button[aria-pressed=true] {
+  background: #e9f0fa;
+  border-color: #647fa3;
+  box-shadow: inset 0 -2px #244878;
+}
+.contact-day h5, .contact-timeline li strong { font-weight: 630; color: #14294e; }
+.workspace-shell .workspace-card .contact-day select {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1b416e;
+}
+.contact-warning { margin-top: 4px; color: #884018; }
+.contact-timeline ul { margin-top: 6px; }
+.contact-timeline li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  border-top: 1px solid #e0e7f1;
+  column-gap: 12px;
+  padding: 6px 0;
+}
+.contact-timeline li > div { padding-top: 5px; }
+.contact-timeline li span { display: inline-block; margin-left: 8px; font-size: 12px; }
+.contact-timeline li > div p { margin-top: 4px; font-size: 14px; color: #1b2f4a; }
+.contact-timeline summary {
+  color: #1a487e;
+  min-height: 32px;
+  padding-block: 6px;
+  font-weight: 590;
+  cursor: pointer;
+}
+.contact-timeline summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.contact-source[open] { grid-column: 1 / -1; }
+.contact-source > div { padding: 10px 12px; background: #f5f7fa; border-left: 2px solid #8298b6; }
+.contact-source blockquote { color: #152445; white-space: pre-wrap; margin-top: 3px; }
+.contact-help { margin-top: 6px; font-size: 12px; }
+@container contact-timeline (max-width: 665px) {
+  .contact-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workspace-shell .contact-metrics button { padding: 8px; }
+  .contact-metrics button :is(time, span + span) { font-size: 14px; }
+  .contact-timeline summary { min-height: 44px; padding-block: 12px; }
+  .workspace-shell .workspace-card .contact-day select { font-size: 16px; min-height: 44px; }
+  .contact-timeline li { grid-template-columns: minmax(0, 1fr); padding: 4px 0 0; }
+  .contact-timeline li span { margin-left: 0; padding-left: 6px; }
+  .contact-source[open] { margin-bottom: 8px; }
+}

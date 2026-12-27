@@ -1,6 +1,5 @@
 'use client';
 import { AgendaCheck } from './agenda-check';
-import { CalendarPack } from './calendar-pack';
 import { useMemo,useState } from 'react';
 import { useMissionControl } from '@/lib/store';
 import { calendarReminder,listAgenda,type AgendaEntry } from '@/lib/agenda';
@@ -29,7 +28,7 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
  const groups=[coming,past,list,recorded,targets];
  const filtered=groups[ranges.indexOf(range)].filter(e=>[e.client,e.label,e.owner,e.day].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
  if(compact){
-   const next=coming.filter(e=>e.kind!=='Task').slice(0,3);
+   const next=coming.filter(e=>e.kind!=='Task' && (e.day!==today || e.kind!=='Event')).slice(0,3);
    if(!next.length)return null;
    return <section className="desk-rail" aria-label="Upcoming events and dates">
      <strong>On the calendar<small>Next 14 days</small></strong>
@@ -44,8 +43,6 @@ export function Agenda({today,open,add,compact=false}:{today:string;open:(id:str
    <div className="desk-sub"><p>Verify recorded dates and internal targets against the official calendar.</p>
      <input aria-label="Filter agenda" placeholder="Client, owner or title" type="search" value={query} onChange={e=>{setLimit(40);setQuery(e.target.value);}}/></div>
    <AgendaCheck today={today} entries={list}/>
-   <p className="desk-privacy">Import .ics files manually. Verify alerts and any changes.</p>
-   <CalendarPack today={today} entries={list}/>
    <div aria-live="polite">{downloaded&&<p className="desk-success">{downloaded}</p>}</div>
    {!filtered.length&&<p className="desk-sub">No matching entries. Check your calendar independently.</p>}
    {filtered.slice(0,limit).map((e,i)=>{

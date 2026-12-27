@@ -1,0 +1,124 @@
+.commitments {
+  container: commitments / inline-size;
+  min-width: 0;
+  color: var(--ws-ink);
+  background: white;
+  border: 1px solid var(--ws-line);
+  border-radius: 14px;
+  box-shadow: 0 2px 5px #13234904;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.commit-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.commit-group {
+  --commit-inset: clamp(14px, 1.8cqi, 24px);
+  padding: 3px var(--commit-inset) 5px;
+}
+.commit-group + .commit-group { border-left: 1px solid var(--ws-line); }
+.commit-group header, .commit-group h2, .commit-group li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.commit-group header {
+  justify-content: space-between;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--ws-muted);
+}
+.commit-group h2 {
+  color: var(--ws-ink);
+  font-size: 16px;
+  font-weight: 670;
+  line-height: 1.25;
+  letter-spacing: -.022em;
+}
+.commit-group h2 span {
+  min-width: 22px;
+  padding-inline: 5px;
+  background: #edf2f9;
+  color: #365278;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 21px;
+}
+.commit-group[data-overdue=true]:has(li) h2 span { color: #a42622; background: #fff0ec; }
+.commit-group > p { color: var(--ws-muted); font-size: 13px; padding: 8px 0 13px; }
+.workspace-shell .commit-group button {
+  min-height: 44px;
+  border-radius: 7px;
+  color: #1c497e;
+  text-align: start;
+  font-size: 13px;
+  font-weight: 580;
+  line-height: 1.4;
+}
+.workspace-shell .commit-group header button, .workspace-shell .commit-group button.commit-more {
+  padding-inline: 7px;
+  margin-right: -7px;
+}
+.workspace-shell .commit-group button.commit-more { margin-left: -7px; }
+.commit-group header button span { margin-left: 3px; }
+.commit-group li { border-top: 1px solid #e5eaf2; padding-block: 5px; }
+.workspace-shell .commit-group button.commit-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 5px 6px;
+  margin-inline-start: -6px;
+  color: var(--ws-ink);
+}
+.commit-open svg { flex: none; margin-left: auto; color: #486281; }
+.commit-time, .commit-work { display: grid; gap: 2px; min-width: 0; }
+.commit-time {
+  flex: 0 0 82px;
+  color: #214e83;
+  font-weight: 650;
+  font-size: 14px;
+}
+.commit-time small, .commit-work > span, [data-overdue=true] .commit-time time {
+  color: var(--ws-muted);
+  font-size: 13px;
+  font-weight: 430;
+}
+.commit-work strong { font-weight: 610; font-size: 14px; letter-spacing: -.008em; }
+.commit-work b { font-weight: 600; color: #304967; }
+[data-timing=next] .commit-time small { color: #244c85; font-weight: 600; }
+[data-timing=earlier] .commit-time { color: var(--ws-muted); }
+[data-overdue=true] .commit-time b { color: #a12620; font-size: 13px; font-weight: 650; }
+.workspace-shell .commit-group button.commit-done {
+  background: #edf3fa;
+  min-width: 54px;
+  max-width: 76px;
+  padding: 6px 10px;
+  text-align: center;
+}
+.workspace-shell .commit-group button:hover:not(:disabled) { background: #f1f5fc; }
+.workspace-shell .commit-group button.commit-done:hover:not(:disabled) { background: #dfe9f8; color: #113b72; }
+@container commitments (max-width: 800px) {
+  .commit-columns { grid-template-columns: minmax(0, 1fr); }
+  .commit-group + .commit-group { border-left: 0; border-top: 1px solid #cad6e6; }
+  .commit-group { padding-block: 1px 3px; }
+}
+@container commitments (max-width: 460px) {
+  .commit-group { --commit-inset: 13px; }
+  .commit-group li { gap: 5px; }
+  .workspace-shell .commit-group button.commit-open { gap: 9px; padding-inline-end: 1px; }
+  .commit-time { flex-basis: 76px; font-size: 13px; }
+  .commit-time small, [data-overdue=true] .commit-time b { font-size: 12px; }
+  .workspace-shell .commit-group button.commit-done { padding-inline: 8px; min-width: 50px; }
+}
+@container commitments (max-width: 330px) {
+  .commit-group { --commit-inset: 10px; }
+  .commit-group h2 { font-size: 15px; gap: 5px; }
+  .commit-group header, .workspace-shell .commit-group header button { font-size: 12px; }
+  .commit-time { flex-basis: 70px; }
+  .commit-time small, [data-overdue=true] .commit-time b { letter-spacing: -.025em; }
+}

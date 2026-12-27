@@ -31,7 +31,12 @@ export function latestInboundSinceAttempt(
     if (item.matterId !== matterId || !item.id || item.id.startsWith('activity-')) continue;
     const entry = parseCommunication(item);
     if (!entry?.label.startsWith('Inbound ') || entry.day < attempt || entry.day > today) continue;
-    if (!latest || entry.day > latest.day) latest = entry;
+    // Only explicit non-client tags exclude an entry. Preserve the check for legacy messages.
+    const detail = item.summary.slice((entry.label+' · '+entry.day+' · ').length);
+    if (/^\[(Carrier|Provider|Other)\](?: |$)/.test(detail)) continue;
+    const client = /^\[Client\](?: |$)/.test(detail);
+    const next = client ? { ...entry, label:entry.label+' from client' } : entry;
+    if (!latest || entry.day > latest.day || (client && entry.day===latest.day && !latest.label.endsWith(' from client'))) latest = next;
   }
   return latest;
 }

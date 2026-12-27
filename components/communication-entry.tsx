@@ -107,6 +107,8 @@ export function CommunicationEntry({ matter, today, onSave, emailDates }: Props)
   const [direction, setDirection] = useState<Direction | ''>('');
   const [day, setDay] = useState(today);
   const [note, setNote] = useState('');
+  const [party, setParty] = useState('');
+  const prefix = party ? '['+party+'] ' : '';
   const [confirmed, setConfirmed] = useState(false);
   const [header, setHeader] = useState<Awaited<ReturnType<typeof readMailDate>>>();
   const [error, setError] = useState('');
@@ -116,8 +118,8 @@ export function CommunicationEntry({ matter, today, onSave, emailDates }: Props)
   const [reviewDay, setReviewDay] = useState('');
   const changed = target && (matter.id !== target.id || matter.client !== target.client || matter.title !== target.title);
   const reviewChanged = reviewDay && (emailDates?.matterId !== matter.id || emailDates.days.has(reviewDay));
-  const entry = target && !changed && !reviewChanged && communicationEntry(target.id, channel, direction, day, note, today);
-  const dirty = !!target && (!!direction || channel !== 'email' || day !== (reviewDay || today) || !!note || !!pending || !!header);
+  const entry = target && !changed && !reviewChanged && communicationEntry(target.id, channel, direction, day, prefix+note, today);
+  const dirty = !!target && (!!direction || channel !== 'email' || day !== (reviewDay || today) || !!note || !!party || !!pending || !!header);
 
   useEffect(() => {
     if (!dirty) return;
@@ -141,6 +143,7 @@ export function CommunicationEntry({ matter, today, onSave, emailDates }: Props)
     setDirection('');
     setDay(today);
     setNote('');
+    setParty('');
     setHeader(undefined);
     setConfirmed(false);
     setError('');
@@ -218,6 +221,9 @@ export function CommunicationEntry({ matter, today, onSave, emailDates }: Props)
           <label>Direction<select value={direction} onChange={e => { setDirection(e.target.value as Direction | ''); setConfirmed(false); }}>
             <option value="">Choose</option><option>Inbound</option><option>Outbound</option>
           </select></label>
+          <label>Party<select aria-label="Communication party" value={party} onChange={e=>{setParty(e.target.value);setConfirmed(false);}}>
+            <option value="">Unspecified</option><option>Client</option><option>Carrier</option><option>Provider</option><option>Other</option>
+          </select></label>
           <label>Actual date<input type="date" max={today} value={day} readOnly={!!reviewDay}
             onChange={e => { setDay(e.target.value); setConfirmed(false); setHeader(undefined); }}/></label>
         </div>
@@ -234,9 +240,10 @@ export function CommunicationEntry({ matter, today, onSave, emailDates }: Props)
           </div>}
         </div>}
         <label>Brief summary (optional)
-          <textarea autoComplete="off" rows={2} maxLength={280} value={note} placeholder="Up to 280 characters"
+          <textarea autoComplete="off" rows={2} maxLength={280-prefix.length} value={note} placeholder={'Up to '+(280-prefix.length)+' characters'}
             onChange={e => { setNote(e.target.value); setConfirmed(false); }}/>
         </label>
+        {prefix.length+note.length>280 && <p role="alert">Shorten the summary by {prefix.length+note.length-280} characters to include this party.</p>}
         <div className="comm-preview">
           <strong>Shared history preview</strong>
           <p>{entry ? entry.summary : !direction ? 'Choose a direction.' : 'Check the matter and enter a valid date through today.'}</p>

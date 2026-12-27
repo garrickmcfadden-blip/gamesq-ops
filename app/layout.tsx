@@ -13,6 +13,10 @@ import './daily-work.css';
 import './case-handoff.css';
 import './records-aging.css';
 import './note-drafts.css';
+import './commitments.css';
+import './call-plan.css';
+import './contact-timeline.css';
+import './art-direction.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

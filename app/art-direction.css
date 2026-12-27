@@ -1,0 +1,338 @@
+/* Optional final screen layer. Import after the workspace and feature styles.
+   Keep printed worksheets independent of the shell and device width. */
+@media screen {
+  .workspace-shell {
+    --ws-ink: #11233e;
+    --ws-muted: #475a71;
+    --ws-line: #d8e0e7;
+    --ws-quiet: #f3f6f8;
+    --ws-accent: #c54412;
+    --ad-field: #7e8ea2;
+    --ad-link: #174975;
+    --ad-type: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    background-color: #f3f5f6;
+  }
+
+  /* A solid rail anchors the page. Warm accents indicate selection and action. */
+  .workspace-shell .workspace-sidebar { background: #10213f; }
+  .workspace-sidebar .workspace-brand small,
+  .workspace-shell .workspace-sidebar .workspace-account button { color: #d3deed; }
+  .workspace-sidebar .workspace-navigation::before { color: #b1c3da; letter-spacing: .14em; }
+  .workspace-shell .workspace-sidebar button.workspace-search-trigger {
+    background: #1c304e;
+    border-color: #70859f;
+    color: #f0f5fc;
+  }
+  .workspace-shell .workspace-sidebar .workspace-navigation button[aria-pressed=true] {
+    color: #11233e;
+    background-color: #fff;
+    box-shadow: inset 3px 0 var(--ws-accent);
+  }
+  .workspace-sidebar .workspace-navigation button[aria-pressed=true] svg { color: #ac3b0d; }
+  .workspace-shell .workspace-sidebar .workspace-navigation button[aria-pressed=true]:focus-visible {
+    outline-color: #ffa978 !important;
+    outline-offset: 2px;
+  }
+  .workspace-shell .workspace-header h1 { font-weight: 660; letter-spacing: -.035em; }
+  .workspace-shell .workspace-header .workspace-eyebrow { color: var(--ws-muted); font-weight: 500; }
+  .workspace-shell .desk-actions button {
+    font-size: 14px;
+    min-height: 44px;
+    border-radius: 8px;
+    color: var(--ad-link);
+    border-color: #b1c1d0;
+  }
+  .workspace-shell .desk-actions .desk-primary,
+  .workspace-shell .desk-capture-form button {
+    color: #fff;
+    background: #ae380e;
+    border-color: #a0320c;
+    box-shadow: none;
+    font-weight: 630;
+  }
+  .workspace-shell .desk-actions .desk-primary:hover,
+  .workspace-shell .desk-capture-form button:hover { background: #8d2e0b; }
+  .workspace-shell .desk-actions button:not(.desk-primary):hover { background: #edf3fa; border-color: #7790ad; }
+
+  /* Use visible control boundaries and retain all validation and focus colors. */
+  .workspace-shell :is(.workspace-content, .desk-capture-form) :is(input, textarea, select):not(:disabled):not(:focus):not([aria-invalid=true]):not([type=radio], [type=checkbox]) {
+    border-color: var(--ad-field);
+  }
+  .workspace-shell .workspace-content :is(input, textarea)::placeholder { color: #566780; opacity: 1; }
+  .workspace-shell .workspace-content :is(button, a, summary, input, select, textarea):focus-visible {
+    outline: 3px solid #175987 !important;
+    outline-offset: 2px;
+  }
+  .workspace-shell .workspace-content :is(.brief-line, .brief-tabs button, .workspace-matter-nav button):focus-visible {
+    outline-offset: -4px;
+  }
+  .workspace-shell .workspace-content .brief-jump:focus-visible { outline-color: white !important; }
+  .workspace-shell .desk-dialog, .workspace-shell .handoff-dialog,
+  .workspace-shell .workspace-confirmation { box-shadow: 0 5px 18px #10213f1c; }
+  .workspace-shell dialog::backdrop { backdrop-filter: none; background: #0c1e3d61; }
+  .workspace-shell .desk-dialog .desk-input:focus-within { box-shadow: inset 0 -3px #245b8b; }
+
+  /* Timed work and overdue work use the same baselines and action affordances. */
+  .workspace-shell .commitments { box-shadow: none; border-radius: 12px; }
+  .workspace-shell .commit-group h2 { font-size: 16px; letter-spacing: -.018em; }
+  .workspace-shell .commit-time { color: #183f6b; }
+  .workspace-shell .commit-group [data-timing=next] .commit-time small { color: #194777; font-weight: 640; }
+  .workspace-shell .commit-group button.commit-done {
+    background: #edf6f1;
+    color: #195740;
+    border: 1px solid #c5ded2;
+  }
+  .workspace-shell .commit-group button.commit-done:hover:not(:disabled) { background: #dcefe4; color: #134831; }
+  .workspace-shell .commit-work strong { font-weight: 640; }
+  .workspace-shell .commit-work b { color: #233f62; }
+  .workspace-shell .desk-rail b { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .workspace-shell .desk-rail button { min-height: 44px; }
+
+  /* Reserve a full word and chevron beside every 44px call button. */
+  .workspace-shell .daily-brief {
+    --sheet-line: var(--ws-line);
+    --sheet-subtle: var(--ws-muted);
+    --sheet-pad: var(--ws-panel);
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .workspace-shell .daily-brief .brief-top { padding-block: 15px 16px; background-color: #10213f; }
+  .workspace-shell .daily-brief .brief-top h2 {
+    font-family: var(--ad-type);
+    letter-spacing: -.024em;
+    margin-top: 3px;
+    font-size: clamp(27px, 2.75cqi, 34px);
+  }
+  .workspace-shell .daily-brief .brief-top .brief-kicker { color: #ffb18b; }
+  .workspace-shell .daily-brief .brief-jump > span { font-size: 13px; }
+  /* Let the label wrap at spaces. The count always occupies one line. */
+  .workspace-shell .daily-brief .brief-tabs button { overflow-wrap: normal; text-wrap: balance; }
+  .workspace-shell .daily-brief .brief-tabs strong,
+  .workspace-shell .daily-brief .brief-call-views b,
+  .workspace-shell .commit-group h2 span,
+  .workspace-shell .readiness-picker strong,
+  .workspace-shell .records-tabs strong,
+  .workspace-shell .desk-range b {
+    flex: none;
+    min-inline-size: max-content;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .workspace-shell .daily-brief .brief-tabs button[aria-pressed=true],
+  .workspace-shell .workspace-matter-nav button[aria-pressed=true],
+  .workspace-shell .history-ranges button[aria-pressed=true] {
+    color: #10213f;
+    box-shadow: inset 0 -3px var(--ws-accent);
+    background-color: #fff;
+    border-radius: 0;
+  }
+  .workspace-shell .daily-brief .brief-action {
+    min-width: max-content;
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    gap: 5px;
+    color: var(--ad-link);
+  }
+  .workspace-shell .brief-action svg { flex: none; }
+  .workspace-shell .daily-brief .brief-call { color: #174975; background: #eaf1f8; border-radius: 8px; }
+  .workspace-shell .daily-brief .brief-call:hover { background: #d7e6f5; }
+  .workspace-shell .daily-brief .brief-line[aria-expanded=true],
+  .workspace-shell .daily-brief .brief-expanded { background: #eff4f9; box-shadow: inset 3px 0 var(--ws-accent); }
+  .workspace-shell .daily-brief .brief-line .brief-contact { font-size: 13px; }
+  .workspace-shell .daily-brief .brief-line .brief-reason b { font-weight: 560; }
+  .workspace-shell .daily-brief .brief-tools input { min-height: 42px; }
+  .workspace-shell .daily-brief .brief-headings { font-size: 11px; letter-spacing: .058em; }
+  .workspace-shell .daily-brief .brief-answer .brief-prompt { font-family: var(--ad-type); line-height: 1.45; }
+  .workspace-shell .daily-brief .brief-foot { padding-block: 5px; }
+  .workspace-shell .brief-foot summary { font-size: 13px; line-height: 1.4; padding-block: 9px; }
+
+  /* Put the working column where the space is needed, keeping dates intact. */
+  .workspace-shell .directory-list thead th:first-child { width: 21%; }
+  .workspace-shell .directory-list thead th:nth-child(2) { width: 13%; }
+  .workspace-shell .directory-list thead .directory-statute { width: 15%; }
+  .workspace-shell .directory-list thead .directory-value { width: 16%; }
+  .workspace-shell .directory-list thead th { color: #405672; font-size: 13px; }
+  .workspace-shell .directory-list thead th[aria-sort] { color: #133f73; }
+  .workspace-shell .directory-name { font-size: 16px; font-weight: 650; }
+  .workspace-shell .directory-task .directory-meta > span + span { white-space: nowrap; }
+  .workspace-shell .directory-missing { color: #556880; }
+  .workspace-shell .directory-list tbody tr:hover { background: #f4f8fc; }
+  .workspace-shell .workspace-directory > .mb-4:first-child > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 12px;
+  }
+  .workspace-shell .workspace-directory > .mb-4:first-child p { margin: 0; }
+  .workspace-shell .workspace-directory > .mb-4:first-child { align-items: center; }
+
+  /* Emphasize the client, then the task and the source of the latest change. */
+  .workspace-shell .file-heading #matter-workspace-title {
+    font-family: var(--ad-type);
+    font-weight: 500;
+    letter-spacing: -.025em;
+  }
+  .workspace-shell .file-heading p { color: #3f5773; }
+  .workspace-shell .file-heading-actions .file-contact {
+    color: white;
+    background-color: #17355c;
+    border-color: #17355c;
+  }
+  .workspace-shell .file-heading-actions .file-contact:hover { background-color: #254d7d; }
+  .workspace-shell .file-heading-actions summary { border-color: #9dafc4; }
+  .workspace-shell .file-next > div, .workspace-shell .file-next > button {
+    background-color: #f4f7fa;
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+  }
+  .workspace-shell .file-next > button:hover { background-color: #edf3fa; }
+  .workspace-shell .file-next > button[data-late=true] { background-color: #fff5ef; }
+  .workspace-shell .file-next > div { border-left-color: #849ab5; }
+  .workspace-shell .workspace-matter-nav { padding-block: 1px; gap: 2px 6px; }
+  .workspace-shell .workspace-contact dt { font-size: 13px; color: #405672; }
+  .workspace-shell .workspace-contact dd a { font-weight: 570; text-decoration-color: #6282a6; }
+  .workspace-shell .workspace-contact > div > a { min-height: 36px; }
+  .workspace-shell .case-handoff { color: #415670; }
+  .workspace-shell .case-handoff > header h4 { font-size: 16px; letter-spacing: -.015em; }
+  .workspace-shell .case-handoff .handoff-row h5,
+  .workspace-shell .case-handoff .handoff-requests h5 { font-size: 14px; }
+  .workspace-shell .handoff-citation span:first-child,
+  .workspace-shell .handoff-task span { font-size: 13px; color: #495c76; }
+  .workspace-shell .handoff-citation span:last-child { line-height: 1.46; }
+  .workspace-shell .handoff-citation b, .workspace-shell .handoff-task b,
+  .workspace-shell .handoff-row button { text-decoration-color: #6886a6; }
+  .workspace-shell .handoff-dialog blockquote { font: 400 18px/1.5 var(--ad-type); }
+  .workspace-shell .workspace-case-snapshot > div > :first-child { color: #425770; font-size: 13px; }
+
+  /* Calendar and review use the same day, filter and action styling. */
+  .workspace-shell .desk-agenda { border: 1px solid var(--ws-line); }
+  .workspace-shell .desk-range button, .workspace-shell .records-tabs button { min-height: 40px; font-weight: 560; }
+  .workspace-shell .desk-range button[aria-pressed=true],
+  .workspace-shell .records-tabs button[aria-pressed=true],
+  .workspace-shell .readiness .readiness-picker button[aria-pressed=true] { background: #152d50; color: white; }
+  .workspace-shell .desk-date { border-left: 3px solid #56779c; padding-block: 8px; border-radius: 0 6px 6px 0; }
+  .workspace-shell .desk-date[data-risk=true] { border-left-color: #b6381b; }
+  .workspace-shell .desk-meeting > span { color: #132e52; font-weight: 620; }
+  .workspace-shell .desk-meeting small, .workspace-shell .desk-privacy,
+  .workspace-shell .records-aging article small, .workspace-shell .records-age time { font-size: 13px; color: #465d78; }
+  .workspace-shell .desk-meeting > div button { font-size: 13px; color: var(--ad-link); }
+  .workspace-shell .desk-meeting > div button[aria-label^="Mark done"] { background: #edf6f1; border-color: #c5ded2; color: #195740; }
+  .workspace-shell .desk-meeting > div button:hover:not(:disabled) { border-color: currentColor; }
+  .workspace-shell .workspace-summary > .grid > button { box-shadow: none; }
+  .workspace-shell .workspace-summary > .grid > button[aria-pressed=true] { border-color: #365d88; box-shadow: inset 0 -3px #365d88; }
+  .workspace-shell .workspace-summary button small, .workspace-shell .readiness-foot { font-size: 13px; color: var(--ws-muted); }
+  .workspace-shell .readiness article button.readiness-name { font-size: 15px; text-decoration-color: #6585a6; }
+  .workspace-shell .readiness header h2, .workspace-shell .records-aging header h2 {
+    font: 500 24px/1.22 var(--ad-type);
+    letter-spacing: -.02em;
+  }
+}
+
+@media screen and (min-width: 966px) {
+  .workspace-shell .workspace-content { gap: 16px; padding-top: 24px; }
+  .workspace-shell .workspace-sidebar { padding-top: 24px; }
+  .workspace-shell .workspace-sidebar .workspace-navigation button { font-size: 14px; gap: 12px; min-height: 46px; }
+  .workspace-shell .workspace-header-body > :first-child {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    flex-direction: row-reverse;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+  .workspace-shell .workspace-header .workspace-eyebrow {
+    margin: 0;
+    font-size: 13px;
+    padding-left: 16px;
+    border-left: 1px solid #bcc7d3;
+  }
+  .workspace-shell .workspace-content .desk-sub { margin: 12px 0 8px; }
+  .workspace-shell .desk-agenda .desk-meeting { padding-block: 10px; }
+  .workspace-shell .desk-agenda .desk-meeting > div button { min-height: 38px; }
+}
+
+@media screen and (max-width: 965px) {
+  .workspace-shell .workspace-sidebar .workspace-navigation button[aria-pressed=true] {
+    border-radius: 7px 7px 0 0;
+    box-shadow: inset 0 -3px var(--ws-accent);
+  }
+}
+
+@media screen {
+  @container brief (min-width: 731px) {
+    .workspace-shell .daily-brief:has(.brief-call) :is(.brief-line, .brief-headings) {
+      grid-template-columns: minmax(104px, .8fr) minmax(0, 1.24fr) minmax(0, 2fr) minmax(136px, 1.12fr) 130px;
+      column-gap: clamp(10px, 1.45cqi, 20px);
+    }
+    .workspace-shell .daily-brief .brief-line { padding-block: 10px; }
+    .workspace-shell .daily-brief .brief-tabs button { font-size: 14px; min-height: 46px; }
+  }
+  @container brief (max-width: 730px) {
+    .workspace-shell .daily-brief .brief-top h2 { font-size: 26px; margin-top: 0; }
+    .workspace-shell .daily-brief .brief-jump > span { font-size: 12px; }
+    .workspace-shell .daily-brief .brief-tools input { min-height: 44px; }
+    .workspace-shell .daily-brief .brief-line .brief-action { font-size: 13px; }
+    .workspace-shell .daily-brief .brief-call { margin-top: 8px; }
+  }
+  @container client-workspace (min-width: 755px) {
+    .workspace-shell .workspace-contact:has(> ul > li:only-child):not(:has(> p)) {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      align-items: center;
+      column-gap: 22px;
+      padding-block: 8px;
+    }
+    .workspace-shell .workspace-contact:has(> ul > li:only-child):not(:has(> p)) > div { display: contents; }
+    .workspace-shell .workspace-contact h4 { grid-area: 1 / 1; }
+    .workspace-shell .workspace-contact > div > a { grid-area: 1 / 3; }
+    .workspace-shell .workspace-contact ul { grid-area: 1 / 2; }
+    .workspace-shell .workspace-contact li:only-child { padding-top: 0; }
+    .workspace-shell .workspace-contact dl { gap: 4px 24px; }
+    .workspace-shell .workspace-contact dd a { min-height: 36px; display: inline-flex; align-items: center; }
+  }
+  @container handoff (max-width: 660px) {
+    .workspace-shell .handoff-citation span:last-child {
+      display: block;
+      overflow: visible;
+      -webkit-line-clamp: unset;
+    }
+  }
+  @container net (max-width: 565px) {
+    /* Keep both numeric inputs beneath their own column captions. */
+    .workspace-shell .net-comparison .net-pair > span.net-input { grid-column: auto; }
+    .workspace-shell .net-comparison .net-pair .net-input input { padding-inline: 21px 6px; }
+  }
+}
+
+@media screen and (max-width: 680px) {
+  .workspace-shell .workspace-content .desk-actions button { padding-inline: 11px; font-size: 13px; }
+  .workspace-shell .workspace-header h1 { font-size: 23px; }
+  .workspace-shell .workspace-content > .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px; }
+  .workspace-shell .workspace-sidebar .workspace-account button { min-height: 44px; }
+  .workspace-shell .workspace-contact { padding-block: 7px; }
+  .workspace-shell .workspace-contact > div > a { min-height: 44px; }
+  .workspace-shell .workspace-contact dl { gap: 2px; }
+  .workspace-shell .workspace-contact li:only-child { padding-top: 0; }
+  .workspace-shell .case-handoff > header { padding-bottom: 7px; }
+  .workspace-shell .workspace-content .workspace-matter-nav button { padding-inline: 2px; letter-spacing: -.01em; }
+  .workspace-shell .readiness header h2, .workspace-shell .records-aging header h2 { font-size: 21px; }
+  .workspace-shell .desk-agenda .desk-meeting > div button { min-height: 44px; }
+  .workspace-shell .desk-agenda .desk-privacy { font-size: 12px; }
+  .workspace-shell .workspace-content .directory-list tbody tr { padding-top: 11px; row-gap: 4px; }
+}
+@media screen and (max-width: 350px) {
+  .workspace-shell .workspace-content .desk-actions { gap: 5px; }
+  .workspace-shell .workspace-content .desk-actions button { padding-inline: 8px; gap: 5px; }
+  .workspace-shell .workspace-sidebar .workspace-navigation button { font-size: 11px; }
+  .workspace-shell .daily-brief .brief-line .brief-action { font-size: 12px; gap: 2px; }
+  .workspace-shell .brief-line .brief-action svg { width: 14px; }
+  .workspace-shell .daily-brief .brief-tabs button { font-size: 12px; }
+  .workspace-shell .daily-brief .brief-jump > span { font-size: 12px; }
+}
+@media screen and (forced-colors: active) {
+  .workspace-shell :is(.workspace-navigation, .workspace-matter-nav, .brief-tabs, .desk-range) button[aria-pressed=true] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}

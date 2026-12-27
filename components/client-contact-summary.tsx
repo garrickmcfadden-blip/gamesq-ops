@@ -1,6 +1,6 @@
 import type { Contact } from '@/lib/types';
 
-export function ClientContactSummary({ contacts, onAdd }: { contacts: readonly Contact[]; onAdd: () => void }) {
+export function ClientContactSummary({ contacts, onAdd, reviewFirst, onHistory }: { reviewFirst?:boolean; onHistory?:()=>void; contacts: readonly Contact[]; onAdd: () => void }) {
   const clients = contacts.filter((contact) => contact.role === 'client');
 
   return (
@@ -14,14 +14,15 @@ export function ClientContactSummary({ contacts, onAdd }: { contacts: readonly C
           Add contact
         </a>
       </div>
+      {reviewFirst && <p className="mb-3 text-sm">Check contact instructions before reaching out. <button type="button" className="font-semibold underline" onClick={onHistory}>Check history</button></p>}
       {clients.length ? (
         <ul>
           {clients.map((client) => {
             const phone = client.phone?.trim();
             const email = client.email?.trim();
             const dialNumber = phone?.replace(/[\s().-]/g, '');
-            const phoneHref = dialNumber && /^\+?\d{7,15}$/.test(dialNumber) ? `tel:${dialNumber}` : undefined;
-            const emailHref = email && /^[^\s@]+@[^\s@]+$/.test(email) ? `mailto:${encodeURIComponent(email).replace('%40', '@')}` : undefined;
+            const phoneHref = !reviewFirst && dialNumber && /^\+?\d{7,15}$/.test(dialNumber) ? `tel:${dialNumber}` : undefined;
+            const emailHref = !reviewFirst && email && /^[^\s@]+@[^\s@]+$/.test(email) ? `mailto:${encodeURIComponent(email).replace('%40', '@')}` : undefined;
 
             return (
               <li key={client.id}>

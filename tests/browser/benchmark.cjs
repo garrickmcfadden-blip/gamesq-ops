@@ -63,7 +63,7 @@ async function trial(seed,device,key) {
 
 (async()=>{
   const requested=process.argv.slice(2);
-  const keys=requested.length?requested:['resume','handoff','bottlenecks','settlement'];
+  const keys=requested.length?requested:allJobs.filter(k=>k!=='deadline');
   if(keys.some(k=>!allJobs.includes(k))) throw Error('Unknown workflow');
   const failures=[];
   let count=0;

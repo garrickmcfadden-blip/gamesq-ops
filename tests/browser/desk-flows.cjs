@@ -201,7 +201,7 @@ async function desk({page:p,calls,db}){
   await visible(agenda.getByText(/No matching entries/));
   await p.reload({waitUntil:'networkidle'});
   assert.equal(db.tasks.find(t=>t.id===matching[0].id).status,'done');
-  await press(p.locator('.desk-rail'),/Check calendar/);
+  await press(p.locator('.commitments'),/Check calendar/);
   await file(p,'Kai Hart');
   assert(!calls.some(c=>c.method==='DELETE'||(c.method!=='GET'&&c.table!=='tasks')),'Unexpected write');
   console.log('PASS agenda, confidential calendar reminder, task completion and reload');

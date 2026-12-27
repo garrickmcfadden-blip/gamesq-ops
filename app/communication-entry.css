@@ -16,7 +16,7 @@
 .comm-dialog fieldset, .comm-dialog label { display:grid; min-width:0; gap:4px; }
 .comm-dialog fieldset { gap:11px; }
 .comm-dialog label { font-weight:600; }
-.comm-fields { display:grid; grid-template-columns:1fr 1fr 1.25fr; gap:9px; }
+.comm-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
 .comm-entry .comm-dialog :is(input[hidden]) { display:none; }
 .comm-entry .comm-dialog label textarea { min-height:65px; resize:vertical; }
 .comm-dialog .comm-confirm, .comm-import, .comm-actions, .comm-choice {
@@ -36,8 +36,8 @@
 .comm-actions .comm-save { background:#122349; color:white; border-color:#122349; }
 .comm-actions .comm-save:hover:not(:disabled) { background:#27456e; }
 @media (max-width:550px) {
-  .comm-fields { grid-template-columns:1fr 1fr; }
-  .comm-fields label:last-child { grid-column:1/-1; }
+  .comm-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .comm-fields label:nth-last-child(-n+2) { grid-column:1/-1; }
   .comm-entry .comm-dialog label :is(select, input[type=date], textarea) { font-size:16px; }
   .comm-entry button { min-height:44px; }
 }

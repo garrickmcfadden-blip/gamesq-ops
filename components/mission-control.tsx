@@ -1,5 +1,8 @@
 'use client';
 
+import { Commitments } from '@/components/commitments';
+import { ContactTimeline } from '@/components/contact-timeline';
+import { requiresContactReview } from '@/lib/call-plan';
 import { RecordsAging } from '@/components/records-aging';
 import { CaseHandoff } from '@/components/case-handoff';
 import { DraftShelf, NoteEditor, useNoteDrafts } from '@/components/note-drafts';
@@ -317,17 +320,18 @@ export function MissionControl() {
       return priorityOrder[b.priority] - priorityOrder[a.priority];
     }), [matters, tasks, today, queueIds]);
 
-  const queueOverdueTasks = useMemo(() => queueTasks.filter((task) => taskUrgencyWeight(task.due, today) >= 100), [queueTasks, today]);
-  const queueTodayTasks = useMemo(() => queueTasks.filter((task) => taskUrgencyWeight(task.due, today) === 90), [queueTasks, today]);
-  const queueGarrickTasks = useMemo(() => queueTasks.filter((task) => /garrick/i.test(task.owner) && taskUrgencyWeight(task.due, today) < 90), [queueTasks, today]);
-  const queueDougTasks = useMemo(() => queueTasks.filter((task) => /doug/i.test(task.owner) && taskUrgencyWeight(task.due, today) < 90), [queueTasks, today]);
-  const queueRiskWarnings = useMemo(() => buildWarnings(queueMatters, [], milestones, thresholds, today)
-    .filter(warning => warning.severity === 'high'), [queueMatters, milestones, thresholds, today]);
+  const closedTasks = queueTasks.filter(task=>!openIds.has(task.matterId));
+  const queueOverdueTasks = useMemo(() => queueTasks.filter((task) => openIds.has(task.matterId) && taskUrgencyWeight(task.due, today) >= 100), [queueTasks, today, openIds]);
+  const queueTodayTasks = useMemo(() => queueTasks.filter((task) => openIds.has(task.matterId) && taskUrgencyWeight(task.due, today) === 90), [queueTasks, today, openIds]);
+  const queueGarrickTasks = useMemo(() => queueTasks.filter((task) => openIds.has(task.matterId) && /garrick/i.test(task.owner) && taskUrgencyWeight(task.due, today) < 90), [queueTasks, today, openIds]);
+  const queueDougTasks = useMemo(() => queueTasks.filter((task) => openIds.has(task.matterId) && /doug/i.test(task.owner) && taskUrgencyWeight(task.due, today) < 90), [queueTasks, today, openIds]);
+  const queueRiskWarnings = useMemo(() => buildWarnings(openMatters, [], milestones, thresholds, today)
+    .filter(warning => warning.severity === 'high'), [openMatters, milestones, thresholds, today]);
   const queueStaleWaiting = useMemo(() => waitingOn
     .filter((item) => countWaitingAgeDays(item.age) > 7 && queueIds.has(item.matterId))
     .sort((a, b) => countWaitingAgeDays(b.age) - countWaitingAgeDays(a.age)), [queueIds, waitingOn]);
   const queueTodayEvents = useMemo(() => events
-    .filter((item) => localDay(item.startsAt) === today), [events, today]);
+    .filter((item) => localDay(item.startsAt) === today && (!item.matterId || openIds.has(item.matterId))), [events, today, openIds]);
 
   const currentDay = today;
   const eventBuckets = useMemo(() => {
@@ -531,19 +535,22 @@ export function MissionControl() {
           </section>
         ) : null}
 
-        <div hidden={activeView!=='agenda'}><AgendaAlerts today={today}/></div>
+        <div hidden={activeView!=='agenda'}><AgendaAlerts today={today} visible={activeView==='agenda'}/></div>
         {activeView === 'queue' ? (
           <div className="space-y-6">
-            {attorney && <DailyBrief today={today} open={(id,destination)=>{
+            <div id="team-queue" tabIndex={-1}><Commitments today={today} open={selectMatter} blocked={taskActionBlocked} agenda={()=>go('agenda')}/></div>
+            {attorney && <DailyBrief today={today} onTask={openCapture} open={(id,destination)=>{
               if(destination==='Care') {
                 selectMatter(id,'Overview',undefined,'care-review');
+              } else if(destination==='History') {
+                selectMatter(id,'History',undefined,'contact-timeline');
               } else selectMatter(id,destination);
             }}
               flags={queueRiskWarnings.length + queueOverdueTasks.length}
               dueToday={queueTodayTasks.length + queueTodayEvents.length} />}
 
             <Agenda today={today} open={selectMatter} add={openCapture} compact/>
-            <div id="team-queue" tabIndex={-1}>
+            <div>
             <Card title="Daily Action Queue" subtitle="Check the firm calendar independently. Dates and tasks here depend on recorded entries.">
               <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                 <div className="rounded-2xl border border-red-500/20 bg-red-500/5 p-4"><div className="text-xs uppercase tracking-[0.18em] text-red-300">Deadline risk</div><div className="mt-2 text-3xl font-semibold text-gam-blue">{queueRiskWarnings.length + queueOverdueTasks.length}</div><div className="mt-1 text-xs text-gam-blue/60">{queueOverdueTasks.length} overdue task{queueOverdueTasks.length === 1 ? '' : 's'}</div></div>
@@ -555,22 +562,20 @@ export function MissionControl() {
             </div>
 
             <div className="grid gap-6 xl:grid-cols-2">
-              <Card title="Overdue & deadline risk" subtitle="Clear this list before lower-priority work.">
+              <Card title="Dates to verify" subtitle="Check these flags against the official calendar.">
                 <div className="space-y-3">
                   {queueRiskWarnings.map((warning, index) => <button key={`${warning.matterId}-${index}`} onClick={() => selectMatter(warning.matterId)} className="w-full rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-left"><p className="text-xs uppercase tracking-[0.18em] text-red-300">{warning.label}</p><p className="mt-1 text-sm font-semibold text-gam-blue">{warning.detail}</p></button>)}
-                  {queueOverdueTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-red-500/30 bg-red-500/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.matter?.client} · {task.matter?.title} · {formatTaskDue(task.due)}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
-                  {!queueRiskWarnings.length && !queueOverdueTasks.length ? <p className="rounded-xl bg-emerald-400/5 p-4 text-sm text-gam-blue/65">No high-risk deadline or overdue task is currently flagged.</p> : null}
+                  {!queueRiskWarnings.length && <p className="p-4 text-sm">No high-priority date flags on open matters.</p>}
                 </div>
               </Card>
-
-              <Card title="Due today" subtitle="Commitments requiring attention before the day closes.">
-                <div className="space-y-3">
-                  {queueTodayTasks.map((task) => <div key={task.id} className="flex gap-2 rounded-2xl border border-gam-orange/30 bg-gam-orange/5 p-4"><button onClick={() => selectMatter(task.matterId)} className="min-w-0 flex-1 text-left"><p className="text-sm font-semibold text-gam-blue">{task.title}</p><p className="mt-1 text-xs text-gam-blue/60">{task.owner} · {task.matter?.client} · {task.matter?.title}</p></button><button disabled={taskActionBlocked(task.id)} onClick={() => updateTaskStatus(task.id, 'done')} className="self-start rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs font-semibold text-emerald-600">Done</button></div>)}
-                  {queueTodayEvents.map((event) => <button key={event.id} onClick={() => selectMatter(event.matterId)} className="w-full rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-left"><p className="text-sm font-semibold text-gam-blue">{event.title}</p><p className="mt-1 text-xs text-gam-blue/60">{event.type} · {event.time}</p></button>)}
-                  {!queueTodayTasks.length && !queueTodayEvents.length ? <p className="rounded-xl bg-white/70 p-4 text-sm text-gam-blue/65">No tasks or events are due today.</p> : null}
+              {closedTasks.length>0 && <Card title="Open tasks on closed files" subtitle="Review before marking complete. Excluded from active work.">
+                <div className="space-y-2">
+                  {closedTasks.map(task=><button key={task.id} type="button" className="w-full rounded-xl border border-slate-200 p-3 text-left"
+                    onClick={()=>selectMatter(task.matterId,'Tasks',task.id)}>
+                    <b>{task.title}</b><span className="block text-sm">{task.matter?.client} · {task.owner} · {formatDateDisplay(task.due)}</span>
+                  </button>)}
                 </div>
-              </Card>
-
+              </Card>}
               <Card title="Waiting on others" subtitle="Items that need a follow-up, escalation, or a new deadline.">
                 <div className="space-y-3">
                   {queueStaleWaiting.map((item) => <button key={item.id} onClick={() => selectMatter(item.matterId)} className="w-full rounded-2xl border border-gam-peach/30 bg-gam-peach/10 p-4 text-left"><div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold text-gam-blue">{item.subject}</p><span className="text-xs font-semibold text-gam-orange">{item.age}</span></div><p className="mt-1 text-xs text-gam-blue/60">Waiting on {item.waitingOn} · Next: {item.next || 'Set a follow-up step'}</p></button>)}
@@ -691,7 +696,8 @@ export function MissionControl() {
                   </nav>
                 </div>
                 {section==='Overview' && <>
-                  <ClientContactSummary contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
+                  <ClientContactSummary reviewFirst={requiresContactReview(selectedMatter,activity,today)}
+                    onHistory={()=>selectMatter(selectedMatter.id,'History',undefined,'contact-timeline')} contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
 
                   <CaseHandoff key={selectedMatter.id} matter={selectedMatter} today={today} onFollowUp={openCapture}
                     onTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
@@ -768,6 +774,7 @@ export function MissionControl() {
                 </>}
                 {section==='History' && <div className="workspace-activity">
                   {attorney&&isOpenMatter(selectedMatter)&&<CommunicationEntry key={selectedMatter.id} emailDates={recordedEmailDates(activity, selectedMatter.id)} matter={selectedMatter} today={today} onSave={createActivity}/>}
+                  <ContactTimeline key={selectedMatter.id} matter={selectedMatter} today={today} onFollowUp={openCapture}/>
                   {touchState==='unconfirmed' && <p className="brief-alert" role="alert">Activity save unconfirmed. Reload and check the history before trying again.</p>}
                   <MatterHistory matter={selectedMatter} onFollowUp={openCapture}/>
               <div className="mt-4 rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
