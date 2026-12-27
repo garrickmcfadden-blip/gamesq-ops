@@ -10,9 +10,9 @@ export function Readiness({today, open, onTask}: {
   open:(id:string)=>void;
   onTask:(id:string)=>void;
 }) {
-  const {matters,milestones,activity,waitingOn,thresholds} = useMissionControl();
-  const byGroup = useMemo(()=>readiness({matters,milestones,activity,waitingOn,thresholds},today),
-    [matters,milestones,activity,waitingOn,thresholds,today]);
+  const {matters,milestones,activity,waitingOn,contacts,thresholds} = useMissionControl();
+  const byGroup = useMemo(()=>readiness({matters,milestones,activity,waitingOn,contacts,thresholds},today),
+    [matters,milestones,activity,waitingOn,contacts,thresholds,today]);
   const [selection,select] = useState<Group>();
   const [query,search] = useState('');
   const [limit,show] = useState(5);
@@ -47,7 +47,7 @@ export function Readiness({today, open, onTask}: {
               <p><b>{evidence}</b>{since && <time dateTime={since}> · {new Date(since+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}
                 {age===0?' (today)':age===1?' (yesterday)':' ('+age+' days ago)'}</time>}</p>
               <p>{action}</p>
-              {gaps.length>0 && <details><summary>{active==='waiting'?gaps.length+' more waiting':'Contact history'}</summary>
+              {gaps.length>0 && <details><summary>{active==='waiting'?gaps.length+' more waiting':active==='proof'?'Provider requests':'Contact history'}</summary>
                 {gaps.map((item,i)=><p key={i}>{item}</p>)}</details>}
             </div>
             <button type="button" className="readiness-task" aria-label={'Add task for '+matter.client} onClick={()=>onTask(matter.id)}>Add task</button>

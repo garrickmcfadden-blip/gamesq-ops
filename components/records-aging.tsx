@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { useAttorneyView } from '@/components/auth-gate';
 import { historyDate } from '@/lib/matter-history';
 import { defaultOrderDays, recordsAging, type AgeGroup, type RecordsRow } from '@/lib/records-aging';
+import { receiptIndex } from '@/lib/receipt-review';
 import { useMissionControl } from '@/lib/store';
 
 type Actions = { open: (id: string) => void; onTask: (id: string) => void };
@@ -58,6 +59,14 @@ function AgingPanel({ today, open, onTask }: Props) {
   const valid = Number.isSafeInteger(threshold);
   const report = useMemo(() => recordsAging({ matters, milestones, contacts, waitingOn }, today,
     valid ? threshold : defaultOrderDays, owner), [matters, milestones, contacts, waitingOn, today, valid, threshold, owner]);
+  const checks=useMemo(()=>{
+    const byFile=receiptIndex(matters,{milestones,contacts,waitingOn},today);
+    return matters.flatMap(matter=>{
+      const review=byFile.get(matter.id);
+      if(!review?.conflicts.length||owner&&owner!==(matter.owner.trim()||'Unassigned'))return [];
+      return [{matter,review}];
+    }).sort((a,b)=>a.matter.client.localeCompare(b.matter.client));
+  },[matters,milestones,contacts,waitingOn,today,owner]);
   const period = threshold + (threshold === 1 ? ' day' : ' days');
   const options: [AgeGroup, string][] = [['over', 'Over ' + period], ['within', period + ' or less'], ['unknown', 'Date unknown']];
   const rows = report?.[group] || [];
@@ -82,6 +91,16 @@ function AgingPanel({ today, open, onTask }: Props) {
         </label>
       </div>
     </header>
+    {!!checks.length&&<details className="receipt-discrepancies">
+      <summary>Check completion marks · {checks.length} {checks.length===1?'file':'files'}</summary>
+      <p>Across all order dates, these open provider requests overlap a checked category. Check whether the request still applies.</p>
+      <ul>{checks.map(({matter,review})=><li key={matter.id}>
+        <div><strong>{matter.client} · {matter.claimNumber||matter.title}</strong>
+          {review.conflicts.map(c=><p key={c.id}>{c.provider} · {c.subject} · {c.categories.join(' and ')} marked complete</p>)}
+        </div>
+        <button type="button" onClick={()=>open(matter.id)}>Check file →</button>
+      </li>)}</ul>
+    </details>}
     {!valid ? <p className="records-message" role="alert">Enter a whole number of days, starting at zero.</p>
       : !report ? <p className="records-message" role="alert">Could not verify today’s date. Check order dates in each file.</p>
       : <>
@@ -91,7 +110,7 @@ function AgingPanel({ today, open, onTask }: Props) {
         </div>
         <p className="records-note" role="status">{group === 'unknown'
           ? 'Check whether an order was placed. These files have no usable first order date.'
-          : 'Oldest first by calendar days since the first order. Verify each item before marking it complete.'}</p>
+          : 'Days since the first order on each file. Individual provider requests may be newer. Verify receipt separately.'}</p>
         {rows.slice(0, limit).map(row => <Order key={row.matterId} row={row} open={open} onTask={onTask}/>)}
         {!rows.length && <p className="records-message">No matching matters in this group.</p>}
         {rows.length > limit && <button type="button" className="records-more" onClick={() => setLimit(n => n + 10)}>

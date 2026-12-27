@@ -37,6 +37,18 @@ function changeText(value: number) {
   return dollars(Math.abs(value)) + (value > 0 ? ' higher' : ' lower');
 }
 
+// Compare two different axes explicitly. A proposed reduction changes a
+// single offer's proceeds, independently of fees or the competing offer.
+function LienEffect({estimates}:{estimates:Estimate[]}) {
+  const deltas=estimates.map(e=>e.possibleNet===null||e.net===null?null:e.possibleNet-e.net);
+  if(!deltas.some(v=>v!==null&&v>0))return null;
+  const [first,second]=deltas;
+  const effect=first!==null && first===second
+    ? 'Either offer would leave the client '+dollars(first)+' more.'
+    : deltas.map((n,i)=>n!==null&&n>0?names[i]+' · '+dollars(n)+' more.':'').filter(Boolean).join(' ');
+  return <p className="net-lien-effect"><b>Only if the proposed lien reductions are accepted</b> {effect} Conservative figures exclude that increase.</p>;
+}
+
 function explainBasis(offers: Offer[], estimates: Estimate[]) {
   const before = offers.findIndex(o => o.method === 'gross');
   const after = offers.findIndex(o => o.method === 'after-costs');
@@ -233,6 +245,7 @@ function Balances({ estimates, difference, possibleDifference, offers }: Compari
       ? 'Complete both offers to compare estimated proceeds.'
       : 'Hypothetical conservative net is ' + changeText(difference) + '.' +
         (possibleDifference === null || difference === possibleDifference ? '' : ' Possible net is ' + changeText(possibleDifference) + '.')}</p>
+    <LienEffect estimates={estimates}/>
     {explanation && <p className="net-explanation">{explanation}</p>}
   </div>;
 }
@@ -333,6 +346,7 @@ function Worksheet({ offers, result }: { offers: Offer[]; result: ComparisonResu
       </tbody>
     </table>
     {difference !== null && possibleDifference !== null && <p>Hypothetical conservative net is {changeText(difference)}. Possible net is {changeText(possibleDifference)}.</p>}
+    <LienEffect estimates={estimates}/>
     {explanation && <p>{explanation}</p>}
     <p>Conservative net includes confirmed reductions only. Possible net assumes all proposed reductions are accepted. Case costs are deducted once. Percentage fees round to the nearest cent, with half cents rounded up.</p>
     {offers.map((offer, i) => (offer.costItems?.length || offer.lienItems?.length) ? <section key={i}>

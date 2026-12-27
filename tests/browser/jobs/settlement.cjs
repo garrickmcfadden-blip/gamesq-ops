@@ -74,6 +74,8 @@ module.exports = async function settlement({ page, db, calls, assert, scenario, 
     assert(explanation.includes(expected), 'Missing fee-basis explanation for ' + expected);
   }
   assert((await sheet.locator('.net-difference').innerText()).includes(usd(afterCostsNet - grossNet) + ' higher'));
+  const effect=sheet.locator('.net-lien-effect');
+  assert((await effect.innerText()).includes('Either offer would leave the client '+usd(reduction)+' more.'));
   await sheet.locator('.net-balances').scrollIntoViewIfNeeded();
   await capture('settlement-compared');
 
@@ -95,6 +97,7 @@ module.exports = async function settlement({ page, db, calls, assert, scenario, 
     await print.waitFor();
     assert.equal(await page.locator('body > :not(.net-worksheet):visible').count(), 0);
     const printed = await page.locator('body').innerText();
+    assert(printed.includes('Either offer would leave the client '+usd(reduction)+' more.'));
     for (const expected of ['Draft', 'Settlement worksheet', 'Case expenses', 'Outstanding lien', 'Proposed',
       'Conservative net', 'Possible net', ...[gross, grossFee, costs, lien, reduction, lien - reduction,
         grossNet, afterCostsFee, afterCostsNet, conservativeNet].map(usd)]) {
@@ -113,6 +116,8 @@ module.exports = async function settlement({ page, db, calls, assert, scenario, 
 
   // Independent offer edits, reset boundaries and staff isolation.
   await field('Lien 1 reduction status').selectOption('confirmed');
+  assert((await effect.innerText()).includes('Hypothetical offer · '+usd(reduction)+' more.'));
+  assert(!(await effect.innerText()).includes('Either offer'));
   await checkNet(false, 0, grossNet);
   await checkNet(true, 0, grossNet);
   await checkNet(false, 1, afterCostsNet - reduction);

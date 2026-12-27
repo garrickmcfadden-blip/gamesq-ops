@@ -20,6 +20,7 @@ export type ReadinessItem = {
   gaps: string[];
 };
 export type ReadinessData = Pick<MissionControlSeed,'matters'|'milestones'|'activity'|'waitingOn'> & {
+  contacts?: MissionControlSeed['contacts'];
   thresholds: KPIThresholds;
 };
 
@@ -44,7 +45,7 @@ export function readiness(data: ReadinessData, today: string) {
     return day && day <= today ? day : undefined;
   };
   const elapsed = (v: string, days:number) => dayGap(v,today) >= days;
-  for (const row of buildBrief(matters, milestones, activity, [], today, thresholds.demandWithoutOfferDays)) {
+  for (const row of buildBrief(matters, milestones, activity, [], today, thresholds.demandWithoutOfferDays, [], {contacts:data.contacts??[],waitingOn})) {
     const {matter,history,carrier} = row;
     const m = dates.get(matter.id);
     const add = (group:Group, evidence:string, action:string, since?:string, gaps:string[]=[]) =>
@@ -77,6 +78,11 @@ export function readiness(data: ReadinessData, today: string) {
         'Verify the callback and who will explain the options.',history.attempted || past(m?.leadCreatedAt));
       else add('intake','Conversation recorded','Confirm the agreed next step. Retainer status is unknown.',history.reached);
     }
+    const checks=row.receipt?.conflicts;
+    if(checks?.length) {
+      const items=checks.map(c=>c.provider+' · '+c.subject);
+      add('proof','Check open request against completion marks','Verify the source before relying on the checked categories.',undefined,items);
+    }
     if (offer) continue;
     if (demand) {
       if (elapsed(demand,thresholds.demandWithoutOfferDays)) add('demand','Demand sent',
@@ -88,10 +94,10 @@ export function readiness(data: ReadinessData, today: string) {
     const bills = m?.medicalBillsComplete === true;
     const ordered = past(m?.recordsFirstOrderedAt);
     const received = past(m?.recordsReceivedAt);
-    if (records && bills) {
+    if (!checks?.length && records && bills) {
       add('demand','Records and bills marked complete','Check treatment status and decide whether a demand is appropriate.',
         [past(m?.medicalRecordsCompleteAt),past(m?.medicalBillsCompleteAt)].sort().filter(Boolean).pop());
-    } else {
+    } else if(!checks?.length) {
       const detail = records ? 'Records complete. Verify bills.' : bills ? 'Bills complete. Verify records.' : 'Verify records and bills separately.';
       add('proof', received ? 'Receipt recorded' : ordered ? 'Records ordered' : 'No dated order or receipt',detail,received || ordered);
     }

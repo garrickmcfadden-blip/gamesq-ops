@@ -1,4 +1,5 @@
 'use client';
+import { CarrierReview } from '@/components/carrier-review';
 import { CallPlan } from '@/components/call-plan';
 import { requiresContactReview } from '@/lib/call-plan';
 
@@ -135,7 +136,7 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
   row: BriefRow;
   today: string;
   onTask: (id:string) => void;
-  open: (id: string, section?: 'History'|'Care') => void;
+  open: (id: string, section?: 'History'|'Care'|'Tasks'|'Dates & records') => void;
   notify: (message: string) => void;
 }) {
   const { taskSaves, createTask, recordTouch, touchState, contacts, activity } = useMissionControl();
@@ -189,6 +190,7 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
         <summary>Questions for this stage</summary>
         {reviewQuestions[matter.stage]?.map(question => <p key={question}>{question}</p>)}
       </details>
+      {row.receipt&&<CarrierReview key={'review-'+matter.id} row={row} today={today} open={open}/>}
       <CallPlan key={matter.id} row={row} today={today} onTask={onTask} onHistory={()=>open(matter.id,'History')}/>
       <div className="brief-links">
         <button type="button" onClick={() => open(matter.id)}>Open matter</button>
@@ -249,19 +251,19 @@ function Actions({ row, initial, inbound, today, open, onTask, notify }: {
 export function DailyBrief({ today, open, onTask, flags, dueToday }: {
   today: string;
   onTask: (id:string) => void;
-  open: (id: string, section?: 'History'|'Care') => void;
+  open: (id: string, section?: 'History'|'Care'|'Tasks'|'Dates & records') => void;
   flags: number;
   dueToday: number;
 }) {
-  const { matters, milestones, activity, tasks, thresholds, touchState, events, contacts } = useMissionControl();
+  const { matters, milestones, activity, tasks, thresholds, touchState, events, contacts, waitingOn } = useMissionControl();
   const [lane, setLane] = useState<Lane>('attention');
   const [view, setView] = useState<CallView>('now');
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(6);
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
-  const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events),
-    [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events]);
+  const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,{contacts,waitingOn}),
+    [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,contacts,waitingOn]);
   const callLists = useMemo(() => ({
     now: clientCallList(rows, 'now', today),
     retry: clientCallList(rows, 'retry', today),
@@ -281,7 +283,7 @@ export function DailyBrief({ today, open, onTask, flags, dueToday }: {
       <a className="brief-jump" href="#team-queue">
         <span><strong>{flags}</strong> overdue</span>
         <span><strong>{dueToday}</strong> due today</span>
-        <span className="brief-jump-text">Team schedule ↑</span>
+        <span className="brief-jump-text">Team totals ↑</span>
       </a>
     </div>
     <div className="brief-tabs" role="group" aria-label="Filter by follow-up">

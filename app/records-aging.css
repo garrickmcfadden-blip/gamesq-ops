@@ -79,3 +79,19 @@
   .records-aging .records-items { grid-area: 2 / 1 / 3 / 3; }
   .records-aging .records-case { grid-area: 1 / 1; }
 }
+
+.records-aging .receipt-discrepancies {
+  margin:0 var(--order-inset) 12px;border:1px solid #efd1b2;background:#fff7ee;
+  color:#712f0c;border-radius:9px;overflow-wrap:anywhere;padding-inline:14px
+}
+.records-aging .receipt-discrepancies summary {
+  padding-block:12px;min-height:44px;cursor:pointer;font-size:14px;font-weight:640
+}
+.records-aging .receipt-discrepancies>p {padding-bottom:10px}
+.records-aging .receipt-discrepancies li {
+  padding:10px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  justify-content:space-between;border-top:1px solid #efd1b2
+}
+.workspace-shell .records-aging .receipt-discrepancies button {
+  min-height:44px;background:#fff;color:#174975;border:1px solid #dec3a5;padding:8px 14px
+}

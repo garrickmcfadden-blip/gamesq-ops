@@ -21,6 +21,7 @@ import './response-review.css';
 import './art-direction.css';
 import './team-commitments.css';
 import './save-guard.css';
+import './carrier-review.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

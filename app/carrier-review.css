@@ -1,0 +1,125 @@
+.brief-expanded .carrier-entry {
+  padding-block:8px;
+  margin:6px 0;
+  border-bottom:1px solid #d8e2f0;
+}
+.brief-expanded .carrier-entry[data-conflict=true] {
+  margin:12px 0;
+  border:1px solid #ebc49b;
+  padding:12px;
+  background:#fff7ed;
+  border-radius:11px;
+}
+.brief-expanded .carrier-entry b {display:block;color:#7d370c}
+.workspace-shell .brief-expanded .carrier-entry button {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  color:#174975;font-weight:640;font-size:14px;width:100%;
+  min-height:44px;padding:4px 0;background:transparent;text-align:left
+}
+.workspace-shell .brief-expanded .carrier-entry button:hover {text-decoration:underline}
+.carrier-sheet {
+  position:fixed;inset:0;
+  --ink:#132744; --muted:#495e78; --line:#d6dfeb; --blue:#194e89;
+  padding:0;margin:auto;
+  width:min(690px,calc(100vw - 36px));max-width:100vw;
+  max-height:min(90dvh,920px);
+  color:var(--ink);background:#fff;
+  border:0;border-radius:18px;overflow:hidden;
+  font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;
+  box-shadow:0 24px 92px #00102c42;
+  overflow-wrap:anywhere
+}
+.carrier-sheet::backdrop {background:#07193491;backdrop-filter:blur(3px)}
+.carrier-sheet[open] {display:flex;flex-direction:column}
+.carrier-sheet>header {
+  flex:none;background:#112341;color:#fff;padding:20px 26px;
+  display:flex;align-items:flex-start;justify-content:space-between;gap:14px;
+  max-height:28dvh;overflow:auto
+}
+.carrier-sheet>header p {font-size:12px;letter-spacing:.06em;text-transform:uppercase;font-weight:640;color:#f6b78e}
+.carrier-sheet header span {color:#d7e3f3}
+.carrier-sheet h2 {
+  color:#fff; font:500 30px/1.16 'Iowan Old Style',Georgia,serif;
+  letter-spacing:-.02em;margin:6px 0 3px
+}
+.carrier-sheet button {
+  min-height:44px;border:0;color:var(--blue);font-size:14px;
+  padding:8px 10px;font-weight:615;border-radius:8px;
+  cursor:pointer;text-align:start
+}
+.carrier-sheet button:hover:not(:disabled) {background:#edf4fc}
+.carrier-sheet :is(button,input,summary):focus-visible {outline:3px solid #3f89c7;outline-offset:2px}
+.carrier-sheet>header button {
+  width:44px;flex:none;padding:0;display:grid;place-items:center;
+  color:#fff;font-size:23px;line-height:1;font-weight:450;
+  border:1px solid #7086a5;background:#1e3456
+}
+.carrier-sheet>header button:hover:not(:disabled) {background:#345379}
+.carrier-sheet button:disabled {opacity:.6;cursor:default}
+.carrier-scroll {
+  min-height:0;overflow:auto;overscroll-behavior:contain;
+  padding:24px 26px;
+}
+.carrier-sheet h3 {color:var(--ink);font-size:17px;font-weight:665;line-height:1.3;letter-spacing:-.022em;margin:0 0 5px}
+.carrier-sheet .carrier-questions h3 {font-size:20px}
+.carrier-scroll p {color:var(--muted);margin:0}
+.carrier-stats {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  margin-top:18px;border:1px solid var(--line);background:#f6f9fc;border-radius:10px
+}
+.carrier-stats div {padding:12px 14px}
+.carrier-stats div+div {border-left:1px solid var(--line)}
+.carrier-stats span,.carrier-log summary small {display:block;color:var(--muted);font-size:13px;font-weight:470}
+.carrier-stats strong {display:block;font-weight:640;margin-top:3px}
+.carrier-conflicts,.carrier-scroll .carrier-uncertain {
+  margin-top:16px;background:#fff7ec;border:1px solid #f2d2ac;
+  padding:14px 16px;border-radius:10px;color:#6f330c
+}
+.carrier-conflicts h3,.carrier-conflicts p,.carrier-conflicts strong {color:#6f330c}
+.carrier-conflicts>div {margin:8px 0 12px;border-left:2px solid #b65f1e;padding-inline-start:12px}
+.carrier-conflicts>p {font-size:13px}
+.carrier-conflicts button {margin:5px 0 -6px -10px}
+.carrier-checks,.carrier-links,.carrier-next>div {display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap}
+.carrier-checks {padding:10px 0 14px;font-size:13px;border-bottom:1px solid var(--line)}
+.carrier-checks button,.carrier-links button {margin-inline:-7px}
+.carrier-log {margin:20px 0 12px}
+.carrier-log [role=group] {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:12px 0}
+.carrier-log [role=group] button {color:var(--muted);font-size:13px}
+.carrier-log [role=group] [aria-pressed=true] {background:#e6effb;color:#134d80}
+.carrier-log [role=group] b {padding-left:4px}
+.carrier-log details {border-bottom:1px solid var(--line)}
+.carrier-log summary {cursor:pointer;display:flex;min-width:0;gap:12px;padding:12px 4px}
+.carrier-log summary::-webkit-details-marker {display:none}
+.carrier-log summary::before {content:'+';color:var(--blue);font-size:20px;line-height:1;min-width:14px}
+.carrier-log details[open] summary::before {content:'−'}
+.carrier-log summary>span {min-width:0;display:block}
+.carrier-excerpt {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#243d5f;margin-top:4px}
+.carrier-log details[open] .carrier-excerpt {display:none}
+.carrier-log blockquote {
+  padding:12px;margin:0 0 12px 28px;white-space:pre-wrap;
+  border-left:3px solid #4875a8;background:#f4f7fa
+}
+.carrier-links {justify-content:flex-end;margin-top:4px}
+.carrier-next {border-top:1px solid var(--line);background:#f4f7fb;padding:20px 26px;margin:0 -26px -24px}
+.carrier-next p {font-size:13px}
+.carrier-next>div {align-items:end;margin-top:12px;justify-content:flex-start}
+.carrier-next label {display:grid;gap:4px;font-size:13px;font-weight:590}
+.carrier-next input {max-width:100%;background:white;padding:7px 10px;font-size:16px;color:var(--ink);min-height:44px;border-radius:7px;border:1px solid #8293ab}
+.carrier-next button {color:white;background:#ad370d;padding-inline:18px}
+.carrier-next button:hover:not(:disabled) {background:#882904}
+.carrier-next [role=status] {margin-top:8px;font-weight:650}
+@media(max-width:580px){
+  .carrier-sheet {width:100vw;max-height:96dvh;border-radius:18px 18px 0 0;margin:auto 0 0}
+  .carrier-sheet>header {padding:14px 18px}
+  .carrier-sheet h2 {font-size:25px}
+  .carrier-scroll {padding:18px 16px}
+  .carrier-stats {grid-template-columns:minmax(0,1fr)}
+  .carrier-stats div {padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+  .carrier-stats div+div {border-left:0;border-top:1px solid var(--line)}
+  .carrier-stats strong {margin:0}
+  .carrier-log [role=group] button {padding-inline:8px}
+  .carrier-next {margin:0 -16px -18px;padding:17px 16px calc(18px + env(safe-area-inset-bottom))}
+  .carrier-next label,.carrier-next button {flex:1 1 165px;min-width:0}
+  .carrier-next button {text-align:center}
+}
+@media print {.carrier-sheet[open]{display:none!important}}

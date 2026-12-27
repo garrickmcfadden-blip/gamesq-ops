@@ -279,3 +279,6 @@
 @container net (max-width:420px) {
   .net-comparison>.net-tools {justify-content:space-between;gap:4px}
 }
+
+.net-balances .net-lien-effect {margin-top:10px;padding:4px 12px;color:#633815;border-left:3px solid #bd6532;background:#fff8ed}
+.net-balances .net-lien-effect b {display:block;color:#72340e;margin-bottom:2px}

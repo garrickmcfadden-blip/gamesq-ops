@@ -67,6 +67,8 @@ function parse(item: ActivityItem, today: string): Update | undefined {
   return { kind, day, asOf, logged };
 }
 
+export { parse as parseCareActivity };
+
 // The reported day takes precedence over the order in which a file was filled in.
 // On an exact time tie retain the question that still needs an answer.
 function newer(next: Update, previous?: Update) {

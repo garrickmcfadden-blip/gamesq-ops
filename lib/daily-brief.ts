@@ -1,7 +1,8 @@
+import { receiptIndex, type reviewReceipt } from './receipt-review';
 import { careReviews, type CareStatus } from './care-review';
 import { isOpenMatter } from './open-matter';
 export { isOpenMatter };
-import type { ActivityItem, EventItem, Matter, MatterMilestone, Task } from './types';
+import type { ActivityItem, EventItem, Matter, MatterMilestone, Task, MissionControlSeed } from './types';
 import { dayGap, localDay } from './calendar-day';
 
 export const touchLabels = {
@@ -30,6 +31,7 @@ export type BriefRow = {
   carrier?: string;
   prompt: string;
   care?: CareStatus;
+  receipt?: ReturnType<typeof reviewReceipt>;
 };
 
 
@@ -79,7 +81,9 @@ function recentHistory(entries: ActivityItem[], today: string) {
   return history;
 }
 
-export function buildBrief(matters: Matter[], milestones: MatterMilestone[], activity: ActivityItem[], tasks: Task[], today: string, offerDays: number, events: EventItem[] = []) {
+export function buildBrief(matters: Matter[], milestones: MatterMilestone[], activity: ActivityItem[], tasks: Task[], today: string, offerDays: number, events: EventItem[] = [],
+  sources?:Pick<MissionControlSeed,'contacts'|'waitingOn'>) {
+  const receipts=sources&&receiptIndex(matters,{milestones,...sources},today);
   const careById = careReviews(matters,milestones,activity,today);
   const schedule = new Map<string, EventItem[]>();
   for (const event of events) {
@@ -106,6 +110,7 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
       reasons.push({ lane, rank, label, day, reminder });
     };
     const care = careById.get(matter.id);
+    const receipt=receipts?.get(matter.id);
     if (care?.alert && care.alert !== 'unknown') {
       flag('contact', care.alert === 'barrier' ? 2 : 4, care.label, 'Check treatment plan', care.day);
     }
@@ -150,7 +155,9 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
         flag('review', age !== undefined && age >= 28 ? 3 : 5, carrier ? 'Review new evidence for the carrier' : 'Check carrier update history', 'Review carrier update', carrier);
       }
     }
-    if (unsettled && !m.demandSentAt && (matter.stage === 'Demand' || matter.stage === 'Treatment')) {
+    if (unsettled && receipt?.conflicts.length) {
+      flag('review', 3, 'Check open request against completion marks', 'Check records and bills');
+    } else if (unsettled && !m.demandSentAt && (matter.stage === 'Demand' || matter.stage === 'Treatment')) {
       if (m.medicalRecordsComplete && m.medicalBillsComplete) {
         flag('review', 4, 'Records and bills marked complete · consider demand timing', 'Check records and bills');
       } else if (m.medicalRecordsComplete || m.medicalBillsComplete || matter.stage === 'Demand' || m.recordsReceivedAt) {
@@ -176,7 +183,7 @@ export function buildBrief(matters: Matter[], milestones: MatterMilestone[], act
       : matter.stage === 'Litigation' ? 'What is the strongest competing account? Which witness or record could change the next decision?'
       : 'What is still outstanding before the client can receive their money?';
     reasons.sort((a, b) => a.rank - b.rank || (a.day || 'z').localeCompare(b.day || 'z'));
-    return { matter, history, reasons, nextContact, unansweredSince, carrier, tasks: list, prompt, care };
+    return { matter, history, reasons, nextContact, unansweredSince, carrier, tasks: list, prompt, care, receipt };
   });
   return rows.sort((a, b) => (a.reasons[0]?.rank ?? 10) - (b.reasons[0]?.rank ?? 10)
     || (a.reasons[0]?.day ?? 'z').localeCompare(b.reasons[0]?.day ?? 'z') || a.matter.client.localeCompare(b.matter.client));
