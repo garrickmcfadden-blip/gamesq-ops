@@ -15,21 +15,36 @@
 - Client conversations, attempts and carrier updates have separate dates. A general call in the feed never restarts the client clock. Correct an unconfirmed save by checking the saved activity or using the task recovery control before trying again.
 - During treatment before a demand, check carrier follow-up 14 days after the latest recorded update. If none exists, the brief uses the representation letter or signing date. When the history is missing, verify it. Decide whether any new evidence warrants an update. Only record a carrier update after it was sent.
 - A recorded first offer remains flagged until settlement or client payment is recorded. The demand follow-up interval uses the firm’s configured threshold. No offer deadline is inferred.
-- A closed matter drops out of the brief. Its open tasks stay in the team queue until completed or the matter is archived. Today's calendar events remain visible. Reload for changes made on another device.
+- A closed matter drops out of the brief and the open-file schedule. Check the task list for outstanding work before closing any file. Today’s calendar events remain visible. **Check tasks** compares team tasks only. For changes to other records, save any drafts and refresh.
+
+## On the first call
+
+1. Open **Matters → New matter**. Let the caller describe what happened. Name and matter title are the required fields. Ask how to reach the person and how they would prefer to hear from the firm. Phone and email are optional. Entering either creates a shared contact. No message goes out.
+2. Use **Compare** to inspect possible matches. Look at the crash date, claim, title and status before continuing. **Matters → Resume intake** brings back the draft in this tab. Matching checks a normalized full name or claim number in the files already loaded, including closed or archived ones. It can miss spelling differences and simultaneous work on another device. Always run the firm’s conflict check independently.
+3. Choose **Create Matter** once and read the result. The file saves first, then its optional contact. If the file save is uncertain, choose **Retry original save**. If the matter saved and the contact is unconfirmed, use **Retry client contact**. Each retry checks the original identifier. Clearing the contact draft keeps the file and any contact already stored. Verify saved contacts after refreshing before re-entering one.
+4. A **Next action** is a description. To put work on the schedule choose **Set follow-up**, check the file, action, owner, due date and time, and save the task. Verify it in **Agenda**. Give Doug a concrete administrative step, such as requesting the missing visit notes. Refer questions about evidence, representation, medical significance or an offer to Garrick.
 
 ## Who sees what
 
-The brief is displayed for Garrick. Reminders created here go to Garrick at 9 a.m. in the browser’s local time zone. These are tasks inside Mission Control. The brief sends no messages, files no claims, scores no cases and uses no AI service.
+Garrick gets the daily brief. **Set reminder** in that brief creates a task for Garrick at 9 a.m. in the browser’s local time zone. A team follow-up can have a different owner and time. These are tasks inside Mission Control. The brief sends no messages, files no claims, scores no cases and uses no AI service.
 
-The existing database permissions are unchanged. Activity labels, dates and tasks use shared tables. Keep private legal assessments out of those entries. Doug has no file review or evaluation assignment from the brief.
+The existing database permissions are unchanged. Activity labels, dates and tasks use shared tables. Keep private legal assessments out of those entries. Doug has no file review or evaluation assignment from the brief. A role-specific screen does not create new database restrictions.
 
 ## Find and act
 
 - **Today** puts the shared schedule and overdue tasks first, followed by Garrick’s brief. One case can have both an appointment today and a separate deadline in the future. Check both dates.
-- **Search** or **⌘ K** on Mac and **Ctrl K** on Windows opens global search. Try a phone number, contact, claim number or open task. Use **Matters** for archived records. **New task** works from any view.
-- **Case file** keeps the next step and owner above six sections. History combines logged activity, notes, tasks, milestones and events. It cannot see outside messages unless entered in the file. The Money section includes a temporary comparison of two offers for Garrick. All inputs are dollar amounts. Blank deductions leave the estimate incomplete. Leaving Money clears the comparison.
+- **Search** or **⌘ K** on Mac and **Ctrl K** on Windows opens global search. Try a phone number, contact, claim number or open task. Use **Matters** for archived records. **New task** works from any view. Check the selected matter before saving.
+- **Case file** keeps the next step and owner above six sections. History combines logged activity, notes, tasks, milestones and events. It cannot see outside messages unless entered in the file. Use **Resume note** to return to an unfinished note for the right matter. Unsaved notes and intake drafts live in this signed-in tab. Save them before reloading, closing or signing out.
 - **Agenda** separates recorded dates and internal targets. Task completion is distinct from recording an event. Browser reminders are optional, contain counts only, and require a signed-in open tab. Reloading or signing out ends reminders. A downloaded calendar file needs to be imported and checked in your calendar. Client details are omitted. Subsequent changes will not sync.
 - **Firm review** opens the matters behind each figure. Tracked amounts reflect recorded entries on open matters. They are not a cash forecast. Garrick can inspect delays in intake, records, bills, carrier updates, demands and client payments, then create a follow-up task.
+
+## When both people are working
+
+**Today → Check tasks** compares this tab to saved tasks. Today also checks about once a minute while active and when you return. Review both versions and use **Apply updated tasks**. Mission Control reads again before applying. A new difference needs another look. A failed or paused check leaves the result unknown. The latest confirmed completion has **Undo** for 30 seconds. Verify the restored row.
+
+For a recorded discovery response, Garrick can open **Case file → Dates & records → Move dates together** beside a specific earlier review task. Choose the new date and compare the interval, owner and time against the official calendar. Verify any independent deadline separately. Saving performs two checked writes. If interrupted, choose **Read both dates again**, inspect both results and resolve any discrepancy before relying on them. Check the external calendar separately. The tool carries forward the selected interval. It calculates no court deadlines.
+
+**Remind me one day before** applies to the selected review in the current signed-in tab. A browser alert is optional, can fail and expires after one minute. Closing or reloading the tab ends the reminder. Use the firm’s calendar for docketing.
 
 ## Communication and private reminders
 
@@ -59,3 +74,17 @@ Open a name in **Today → Client calls**. Read their own words and your promise
 Use **History → Log communication** to identify the party and actual date. In the contact timeline, compare conversation, attempt, carrier update and inbound client message. Look at the source entry if dates conflict. The day of a contact and the time it was entered can differ. Same-day entries with no event times have no assumed order. There is no automatic inbox access or outbound messaging.
 
 For a handoff, search by claim, verify the client and read the dated source behind a correction before assigning a specific administrative task. **Firm review → Records and bills by age** counts from the earliest recorded order date and treats records and bills separately. An edited file can still be overdue. Check which specific documents were received before marking a category complete.
+
+## Before updating a carrier
+
+From **Today → Attorney review**, expand a flagged Treatment or Demand file and choose **Review carrier evidence**. Compare the date of the last actual update, dated entries, uncertain dates, provider requests and separate completion flags. If the matter is outside that queue, try **All open**. A later entry can describe an earlier event.
+
+A warning means an open request appears to overlap a category marked complete for the same file. This check depends on a provider contact with a matching name and a recognizable request subject. Missing or abbreviated entries can hide a conflict. Read the source and the actual records. If needed, **Save review task** creates a shared “Check records and bills” task for Garrick at 9 a.m. No evidence is transmitted.
+
+Garrick decides whether the information changes the assessment. Check the client’s own baseline, competing explanations and confirmed coverage. Occupation, neighborhood, appearance and vehicle make cannot substitute for evidence.
+
+## Before discussing an offer
+
+Garrick can use **Case file → Money → Compare client net** to compare two offers or fee methods. Use the actual agreement. Enter dollar amounts, a flat fee or a percentage, and distinguish fees on gross from fees after costs. Enter zero only when confirmed. Blank deductions leave the calculation incomplete.
+
+**Conservative net** uses confirmed lien reductions. **Possible net** shows the effect if proposals are accepted. Explain that difference and check all remaining obligations with the source documents. This worksheet does not post a payment. It clears on leaving Money or changing files. Only print to an appropriate destination.

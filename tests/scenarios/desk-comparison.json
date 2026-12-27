@@ -1,0 +1,168 @@
+{
+  "method": "Two independent blind readings, one job at a time. Left and right reversed for reader two. The text is frozen from the comparison before foreground task checks and optional handoff times were added. The sides and reader choices below are unblinded for audit.",
+  "jobs": [
+    {
+      "job": 1,
+      "instructions": "Morning triage. In a two-person injury practice find today’s first meeting and the separate callback, identify both owners of work late by one and six days, then clear only the callback for both users.",
+      "cards": {
+        "reference": "The default priorities view groups tasks overdue in the last 72 hours, tasks due today, high priority work in the next five days, events within two hours and waiting steps. See matter and urgency, open a file or complete a task. Other views show upcoming or team work.",
+        "workspace": "The default schedule puts timed events and tasks by client together, beside open tasks of any age with owner and late days. The next event stays visible. Expand long groups, open a file or complete one task. The other user can reload to see the saved change."
+      },
+      "reference": "Clio Today",
+      "sources": [
+        "https://help.clio.com/hc/en-us/articles/57690406623643-Navigate-Today-Page"
+      ],
+      "workspaceSide": {
+        "one": "right",
+        "two": "left"
+      },
+      "choice": {
+        "one": "right",
+        "two": "left"
+      }
+    },
+    {
+      "job": 2,
+      "instructions": "Interrupt a note for one client, verify a similarly named client’s claim and check the calendar. Return to the original draft and save it once against the right client.",
+      "cards": {
+        "reference": "A file-linked draft follows the writer between pages. Leaving the file feed moves the work into a drawer that stays open. The writer can minimize and reopen it to continue, then finish and save the entry. One drawer is available at a time.",
+        "workspace": "Unfinished notes stay in the current tab, one per file. A return control shows client and claim. Selecting it restores the editor. Saving checks the file and reuses the draft ID on retry. Reloading or closing clears unsaved text."
+      },
+      "reference": "Filevine activity drafts",
+      "sources": [
+        "https://support.filevine.com/hc/en-us/articles/27887281225499-Activity-Items"
+      ],
+      "workspaceSide": {
+        "one": "left",
+        "two": "right"
+      },
+      "choice": {
+        "one": "left",
+        "two": "right"
+      }
+    },
+    {
+      "job": 3,
+      "instructions": "Hand off a file to an assistant with only the claim number. Reconcile conflicting reports about the clinic’s bill and visit notes. Assign the missing document follow-up for Monday morning.",
+      "cards": {
+        "reference": "An optional assistant answers questions about the case, creates timelines and summaries, and can compare bills and records to identify missing providers. Inspect the source references or open the feed. Turn an activity into an assignment for a staff member and give it a due date.",
+        "workspace": "Claim search opens a summary with stage, owner, recent entries, record and bill status and outstanding requests. Open the original dated entries and reconcile the discrepancy yourself. Create a task on that file with an owner and date. Older entries require opening the full history."
+      },
+      "reference": "Filevine LOIS and tasks",
+      "sources": [
+        "https://support.filevine.com/hc/en-us/articles/44040836447899-What-Can-I-Ask-LOIS",
+        "https://support.filevine.com/hc/en-us/articles/27887281225499-Activity-Items"
+      ],
+      "workspaceSide": {
+        "one": "left",
+        "two": "right"
+      },
+      "choice": {
+        "one": "left",
+        "two": "right"
+      }
+    },
+    {
+      "job": 4,
+      "instructions": "Prepare a personal call about a missed visit. Honor calls only after 4 PM, remember a promised question, distinguish a scheduled visit and an outstanding bill, and delegate an attendance check after no answer.",
+      "cards": {
+        "reference": "A treatment timeline combines visits, appointments, costs and communications. It flags missing documents and links to sources. Optional agents use contact settings by client, timing, frequency and call or text. They confirm visits and send staff alerts about missed appointments and concerns. Automated outreach supports two languages.",
+        "workspace": "A call view highlights dated contact wording and promises, scheduled care and provider requests. A possible restriction suppresses dialing shortcuts. Read the source for the missed visit and make the call manually. An attempt leaves the last conversation and bill open. Set a dated staff task from the same file."
+      },
+      "reference": "EvenUp Medical Management",
+      "sources": [
+        "https://www.evenuplaw.com/products/medical-management/"
+      ],
+      "workspaceSide": {
+        "one": "left",
+        "two": "right"
+      },
+      "choice": {
+        "one": "left",
+        "two": "right"
+      }
+    },
+    {
+      "job": 5,
+      "instructions": "Across twelve active files find only requests older than 21 days with incomplete records or bills. Identify owner and provider, confirm one receipt and see which files still qualify.",
+      "cards": {
+        "reference": "An eligible plan includes boards with open and pending cases, identity, stage and days in stage. Filter by responsible staff or attorney and sort by last stage change. Move a file to reset the counter and record the change in its timeline and the firm’s activity.",
+        "workspace": "A filterable list sorts active files by first order age, separates unknown dates and applies a strict day threshold. Rows show owner, separate completion flags and matching provider requests. Confirm receipt in the file and reopen the list. It depends on entered order dates and matching requests."
+      },
+      "reference": "Clio matter stages",
+      "sources": [
+        "https://help.clio.com/hc/en-us/articles/15083241879195-Create-and-Edit-Matter-Stages"
+      ],
+      "workspaceSide": {
+        "one": "right",
+        "two": "left"
+      },
+      "choice": {
+        "one": "right",
+        "two": "left"
+      }
+    },
+    {
+      "job": 6,
+      "instructions": "Distinguish a completed client conversation, an unanswered attempt, a carrier message and an internal edit when a call was logged late. Find an outstanding promise, then record a client reply without treating it as a completed conversation.",
+      "cards": {
+        "reference": "A permission-based open cases report separates case activity from last client communication and supports sorting and filtering. An outgoing case text or a note marked as client communication updates the latter automatically. Open the file to inspect details and add a note or a task from the report.",
+        "workspace": "A file timeline separates reported day from entry time and shows completed conversation, attempt, carrier update and inbound client message separately. Open the source for direction, channel and promises. Enter the reply manually with party, direction and date. Unmarked parties and ambiguous same-day ordering stay uncertain."
+      },
+      "reference": "CASEpeer open cases",
+      "sources": [
+        "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+        "https://supportcenter.casepeer.com/en/articles/9344130-how-is-the-date-in-the-client-communication-column-triggered-in-reports"
+      ],
+      "workspaceSide": {
+        "one": "right",
+        "two": "left"
+      },
+      "choice": {
+        "one": "right",
+        "two": "left"
+      }
+    },
+    {
+      "job": 7,
+      "instructions": "Compare a fee based on gross with the same percentage after costs. Show what the client takes home both with and without an unconfirmed lien reduction. Keep accepted amounts unchanged.",
+      "cards": {
+        "reference": "An optional settlement calculator itemizes multiple recoveries, fees and recipients, expenses, reduced liens and balances. Choose how to apply the fee before or after expenses and inspect the net and latest refresh. Save the recovery and generate a settlement statement with itemized deductions.",
+        "workspace": "A temporary worksheet compares two offers, percentages before or after costs, fixed fees, itemized costs and liens. Missing obligations prevent a complete estimate. Compare proceeds with confirmed and proposed reductions, print the comparison and leave payments unchanged. Changing files clears the worksheet."
+      },
+      "reference": "Clio settlement calculator",
+      "sources": [
+        "https://help.clio.com/hc/en-us/articles/18350703919899-Settlement"
+      ],
+      "workspaceSide": {
+        "one": "left",
+        "two": "right"
+      },
+      "choice": {
+        "one": "left",
+        "two": "right"
+      }
+    },
+    {
+      "job": 8,
+      "instructions": "A response date moves by a week. Keep the existing 9 AM review seven calendar days earlier, leave the separate witness date alone, confirm both calendars, verify a reminder the day before and complete the review.",
+      "cards": {
+        "reference": "Configure dependent deadlines relative to another due date or completion. Dates appear on project and subscriber calendars. Set reminder schedules, filter incomplete or completed deadlines, and record completion. Clearing a triggering date removes the dependent dates. Chains support multiple dependencies and branches. The description gives no receipt for a specific alert.",
+        "workspace": "Choose a timed review, preview its existing interval against a new response date, then confirm. Separate guarded writes are read back and incomplete changes flagged. Reload for the second calendar. An opt-in reminder checks the task before display and records browser confirmation. It requires an open signed-in tab. Complete the review in the agenda."
+      },
+      "reference": "Filevine deadline chains",
+      "sources": [
+        "https://support.filevine.com/hc/en-us/articles/360004150372-Set-Up-Deadline-Chains",
+        "https://support.filevine.com/hc/en-us/articles/360034632492-Deadline-Chains"
+      ],
+      "workspaceSide": {
+        "one": "right",
+        "two": "left"
+      },
+      "choice": {
+        "one": "right",
+        "two": "left"
+      }
+    }
+  ]
+}

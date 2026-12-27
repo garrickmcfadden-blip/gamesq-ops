@@ -1,0 +1,22 @@
+{
+  "question": "A caller may already have a file for this crash or may have had an earlier crash. Avoid a duplicate, enter this case and a way to reach them if new, and arrange an assigned follow-up. Which described workflow would a two-person firm prefer?",
+  "cards": {
+    "reference": "Find an existing contact or make one. Select the matching person in results, capture contact details and add their prospective case in one form. Record source and tags. Create a dated task on the prospective case, choose staff and reminders, or apply a saved checklist. Track pending work in the intake timeline and agenda. A later step converts retained work.",
+    "workspace": "Enter name and title. Matches on name or claim across loaded files show status and crash dates. Inspect a file and resume the draft. Confirm a separate case when needed. Save with verification. From the saved file, add contact details separately and create a dated task with the owner and action prefilled. Both staff see it in the agenda."
+  },
+  "strategy": "First-call workflow after the main eight, supplementary only",
+  "sources": [
+    "https://help.clio.com/hc/en-us/articles/40257491789467-Create-Contacts-and-Opportunities-in-Clio-Grow",
+    "https://help.clio.com/hc/en-us/articles/9207009137051-Clio-Grow-Tasks-and-Checklists"
+  ],
+  "workspaceSide": {
+    "one": "a",
+    "two": "b"
+  },
+  "reference": "Clio Grow",
+  "choice": {
+    "one": "a",
+    "two": "b"
+  },
+  "takeaway": "Both readers preferred the new-matter workflow for this particular scenario. The separate contact step remained a risk. The subsequent intake update collects optional phone and email with a separately verified save, and keeps the saved file available if contact recovery is needed."
+}

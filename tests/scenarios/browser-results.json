@@ -1,0 +1,1276 @@
+{
+  "protocol": "0bb7975",
+  "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+  "tree": "c974a3bdd68e3f3677c71eba256496ab2ce1143c",
+  "environment": "macOS, Chromium through Comet, America/Phoenix, isolated fixtures, 1440x900 and 390x844 CSS pixels",
+  "limitations": "Interactions include verifier steps. Harness duration includes screenshots and setup checks. There was no timed operator, independent hands-on competitor run, production write or external delivery test. Screenshot votes are separate.",
+  "evidence": "Each screen is an observation label in the corresponding tests/browser/jobs script. Regenerate with MC_EVIDENCE and npm run benchmark. Verification artifacts in this index contain no client records.",
+  "runs": [
+    {
+      "id": "A-desktop-triage",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "triage",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 1,
+        "keys": 0,
+        "inputs": 0
+      },
+      "harnessMs": 1146,
+      "screens": [
+        "start",
+        "triage-commitments",
+        "triage-staff-before",
+        "triage-save-verified",
+        "triage-reloaded",
+        "triage-staff-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Identify both schedules and overdue work. Mark one confirmed callback done.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-triage",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "triage",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 1,
+        "keys": 0,
+        "inputs": 0
+      },
+      "harnessMs": 1160,
+      "screens": [
+        "start",
+        "triage-commitments",
+        "triage-staff-before",
+        "triage-save-verified",
+        "triage-reloaded",
+        "triage-staff-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Identify both schedules and overdue work. Mark one confirmed callback done.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-triage",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "triage",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 1,
+        "keys": 0,
+        "inputs": 0
+      },
+      "harnessMs": 1146,
+      "screens": [
+        "start",
+        "triage-commitments",
+        "triage-staff-before",
+        "triage-save-verified",
+        "triage-reloaded",
+        "triage-staff-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Identify both schedules and overdue work. Mark one confirmed callback done.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-triage",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "triage",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 1,
+        "keys": 0,
+        "inputs": 0
+      },
+      "harnessMs": 1074,
+      "screens": [
+        "start",
+        "triage-commitments",
+        "triage-staff-before",
+        "triage-save-verified",
+        "triage-reloaded",
+        "triage-staff-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Identify both schedules and overdue work. Mark one confirmed callback done.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-resume",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "resume",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 1493,
+      "screens": [
+        "start",
+        "draft",
+        "interrupted",
+        "returned",
+        "persisted",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_notes"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Verify claim and date. Resume the unfinished note and save once.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-resume",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "resume",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 1322,
+      "screens": [
+        "start",
+        "draft",
+        "interrupted",
+        "returned",
+        "persisted",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_notes"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Verify claim and date. Resume the unfinished note and save once.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-resume",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "resume",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 1364,
+      "screens": [
+        "start",
+        "draft",
+        "interrupted",
+        "returned",
+        "persisted",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_notes"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Verify claim and date. Resume the unfinished note and save once.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-resume",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "resume",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 1242,
+      "screens": [
+        "start",
+        "draft",
+        "interrupted",
+        "returned",
+        "persisted",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_notes"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Verify claim and date. Resume the unfinished note and save once.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-handoff",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "handoff",
+      "seed": "A",
+      "device": "desktop",
+      "role": "doug",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 11,
+        "keys": 2,
+        "inputs": 5
+      },
+      "harnessMs": 2313,
+      "screens": [
+        "start",
+        "handoff-overview",
+        "handoff-correction",
+        "handoff-saved-task",
+        "finish"
+      ],
+      "writes": [
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Inspect correction. Assign the specific record request.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-handoff",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "handoff",
+      "seed": "A",
+      "device": "phone",
+      "role": "doug",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 11,
+        "keys": 2,
+        "inputs": 5
+      },
+      "harnessMs": 2045,
+      "screens": [
+        "start",
+        "handoff-overview",
+        "handoff-correction",
+        "handoff-saved-task",
+        "finish"
+      ],
+      "writes": [
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Inspect correction. Assign the specific record request.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-handoff",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "handoff",
+      "seed": "B",
+      "device": "desktop",
+      "role": "doug",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 11,
+        "keys": 2,
+        "inputs": 5
+      },
+      "harnessMs": 2015,
+      "screens": [
+        "start",
+        "handoff-overview",
+        "handoff-correction",
+        "handoff-saved-task",
+        "finish"
+      ],
+      "writes": [
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Inspect correction. Assign the specific record request.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-handoff",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "handoff",
+      "seed": "B",
+      "device": "phone",
+      "role": "doug",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 11,
+        "keys": 2,
+        "inputs": 5
+      },
+      "harnessMs": 1961,
+      "screens": [
+        "start",
+        "handoff-overview",
+        "handoff-correction",
+        "handoff-saved-task",
+        "finish"
+      ],
+      "writes": [
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Inspect correction. Assign the specific record request.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-followUp",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "followUp",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 8,
+        "keys": 0,
+        "inputs": 6
+      },
+      "harnessMs": 1681,
+      "screens": [
+        "start",
+        "contact-preference-promise-and-visit",
+        "attempt-without-conversation",
+        "attendance-task-review",
+        "saved-attempt-and-open-bill",
+        "staff-attendance-task",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log",
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read instructions, log an attempt and assign an attendance check.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-followUp",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "followUp",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 8,
+        "keys": 0,
+        "inputs": 6
+      },
+      "harnessMs": 1526,
+      "screens": [
+        "start",
+        "contact-preference-promise-and-visit",
+        "attempt-without-conversation",
+        "attendance-task-review",
+        "saved-attempt-and-open-bill",
+        "staff-attendance-task",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log",
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read instructions, log an attempt and assign an attendance check.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-followUp",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "followUp",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 8,
+        "keys": 0,
+        "inputs": 6
+      },
+      "harnessMs": 1551,
+      "screens": [
+        "start",
+        "contact-preference-promise-and-visit",
+        "attempt-without-conversation",
+        "attendance-task-review",
+        "saved-attempt-and-open-bill",
+        "staff-attendance-task",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log",
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read instructions, log an attempt and assign an attendance check.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-followUp",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "followUp",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 8,
+        "keys": 0,
+        "inputs": 6
+      },
+      "harnessMs": 1423,
+      "screens": [
+        "start",
+        "contact-preference-promise-and-visit",
+        "attempt-without-conversation",
+        "attendance-task-review",
+        "saved-attempt-and-open-bill",
+        "staff-attendance-task",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log",
+        "POST tasks"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read instructions, log an attempt and assign an attendance check.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-bottlenecks",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "bottlenecks",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 6,
+        "keys": 0,
+        "inputs": 1
+      },
+      "harnessMs": 1598,
+      "screens": [
+        "start",
+        "three-orders-over-threshold",
+        "clinic-before-confirmation",
+        "clinic-records-confirmed",
+        "two-orders-after-reload",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_milestones"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Use the first order, verify the provider and complete the one confirmed category.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-bottlenecks",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "bottlenecks",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 6,
+        "keys": 0,
+        "inputs": 1
+      },
+      "harnessMs": 1516,
+      "screens": [
+        "start",
+        "order-35-days",
+        "order-28-days",
+        "order-22-days",
+        "three-orders-over-threshold",
+        "clinic-before-confirmation",
+        "clinic-records-confirmed",
+        "two-orders-after-reload",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_milestones"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Use the first order, verify the provider and complete the one confirmed category.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-bottlenecks",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "bottlenecks",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 6,
+        "keys": 0,
+        "inputs": 1
+      },
+      "harnessMs": 1424,
+      "screens": [
+        "start",
+        "three-orders-over-threshold",
+        "clinic-before-confirmation",
+        "clinic-records-confirmed",
+        "two-orders-after-reload",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_milestones"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Use the first order, verify the provider and complete the one confirmed category.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-bottlenecks",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "bottlenecks",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 6,
+        "keys": 0,
+        "inputs": 1
+      },
+      "harnessMs": 1402,
+      "screens": [
+        "start",
+        "order-42-days",
+        "order-31-days",
+        "order-25-days",
+        "three-orders-over-threshold",
+        "clinic-before-confirmation",
+        "clinic-records-confirmed",
+        "two-orders-after-reload",
+        "finish"
+      ],
+      "writes": [
+        "POST matter_milestones"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Use the first order, verify the provider and complete the one confirmed category.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-communication",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "communication",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 35,
+        "keys": 0,
+        "inputs": 12
+      },
+      "harnessMs": 2780,
+      "screens": [
+        "start",
+        "communication-promise",
+        "communication-attempt",
+        "communication-preview",
+        "communication-callback",
+        "communication-reply",
+        "supplement-delayed-conversation",
+        "supplement-same-day-original",
+        "supplement-same-day-reversed",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read both actual dates for the client. Enter the inbound text.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-communication",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "communication",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 35,
+        "keys": 0,
+        "inputs": 12
+      },
+      "harnessMs": 2313,
+      "screens": [
+        "start",
+        "communication-promise",
+        "communication-attempt",
+        "communication-preview",
+        "communication-callback",
+        "communication-reply",
+        "supplement-delayed-conversation",
+        "supplement-same-day-original",
+        "supplement-same-day-reversed",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read both actual dates for the client. Enter the inbound text.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-communication",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "communication",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 35,
+        "keys": 0,
+        "inputs": 12
+      },
+      "harnessMs": 2310,
+      "screens": [
+        "start",
+        "communication-promise",
+        "communication-attempt",
+        "communication-preview",
+        "communication-callback",
+        "communication-reply",
+        "supplement-delayed-conversation",
+        "supplement-same-day-original",
+        "supplement-same-day-reversed",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read both actual dates for the client. Enter the inbound text.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-communication",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "communication",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 35,
+        "keys": 0,
+        "inputs": 12
+      },
+      "harnessMs": 2155,
+      "screens": [
+        "start",
+        "communication-promise",
+        "communication-attempt",
+        "communication-preview",
+        "communication-callback",
+        "communication-reply",
+        "supplement-delayed-conversation",
+        "supplement-same-day-original",
+        "supplement-same-day-reversed",
+        "finish"
+      ],
+      "writes": [
+        "POST activity_log"
+      ],
+      "simulatedReceipt": null,
+      "manual": "Read both actual dates for the client. Enter the inbound text.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-settlement",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "settlement",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 15,
+        "keys": 0,
+        "inputs": 16
+      },
+      "harnessMs": 1934,
+      "screens": [
+        "start",
+        "settlement-start",
+        "settlement-unknown-obligation",
+        "settlement-gross-fee",
+        "settlement-compared",
+        "settlement-print-only",
+        "settlement-reloaded",
+        "finish"
+      ],
+      "writes": [],
+      "simulatedReceipt": null,
+      "manual": "Enter proposed reductions and switch fee methods. Check the app-calculated totals.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-settlement",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "settlement",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 15,
+        "keys": 0,
+        "inputs": 16
+      },
+      "harnessMs": 1721,
+      "screens": [
+        "start",
+        "settlement-start",
+        "settlement-unknown-obligation",
+        "settlement-gross-fee",
+        "settlement-compared",
+        "settlement-print-only",
+        "settlement-reloaded",
+        "finish"
+      ],
+      "writes": [],
+      "simulatedReceipt": null,
+      "manual": "Enter proposed reductions and switch fee methods. Check the app-calculated totals.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-settlement",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "settlement",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 15,
+        "keys": 0,
+        "inputs": 16
+      },
+      "harnessMs": 1720,
+      "screens": [
+        "start",
+        "settlement-start",
+        "settlement-unknown-obligation",
+        "settlement-gross-fee",
+        "settlement-compared",
+        "settlement-print-only",
+        "settlement-reloaded",
+        "finish"
+      ],
+      "writes": [],
+      "simulatedReceipt": null,
+      "manual": "Enter proposed reductions and switch fee methods. Check the app-calculated totals.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-settlement",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "settlement",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 15,
+        "keys": 0,
+        "inputs": 16
+      },
+      "harnessMs": 1674,
+      "screens": [
+        "start",
+        "settlement-start",
+        "settlement-unknown-obligation",
+        "settlement-gross-fee",
+        "settlement-compared",
+        "settlement-print-only",
+        "settlement-reloaded",
+        "finish"
+      ],
+      "writes": [],
+      "simulatedReceipt": null,
+      "manual": "Enter proposed reductions and switch fee methods. Check the app-calculated totals.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-desktop-deadline",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "deadline",
+      "seed": "A",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 2583,
+      "screens": [
+        "start",
+        "initial-dates",
+        "selected-review",
+        "move-preview",
+        "verified-pair",
+        "other-calendar",
+        "retired-time-no-alert",
+        "simulated-delivery",
+        "complete-and-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH matter_milestones",
+        "PATCH tasks",
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": {
+        "title": "Mission Control",
+        "options": {
+          "body": "A review is due tomorrow. Open the agenda to check the time."
+        },
+        "at": "2027-05-19T16:00:00.000Z",
+        "viewer": "garrick"
+      },
+      "manual": "Select the pair and confirm the move. Enable a review reminder in the fixture and complete the task.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "A-phone-deadline",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "deadline",
+      "seed": "A",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 2398,
+      "screens": [
+        "start",
+        "initial-dates",
+        "selected-review",
+        "move-preview",
+        "verified-pair",
+        "other-calendar",
+        "retired-time-no-alert",
+        "simulated-delivery",
+        "complete-and-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH matter_milestones",
+        "PATCH tasks",
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": {
+        "title": "Mission Control",
+        "options": {
+          "body": "A review is due tomorrow. Open the agenda to check the time."
+        },
+        "at": "2027-05-19T16:00:00.000Z",
+        "viewer": "garrick"
+      },
+      "manual": "Select the pair and confirm the move. Enable a review reminder in the fixture and complete the task.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-desktop-deadline",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "deadline",
+      "seed": "B",
+      "device": "desktop",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 2441,
+      "screens": [
+        "start",
+        "initial-dates",
+        "selected-review",
+        "move-preview",
+        "verified-pair",
+        "other-calendar",
+        "retired-time-no-alert",
+        "simulated-delivery",
+        "complete-and-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH matter_milestones",
+        "PATCH tasks",
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": {
+        "title": "Mission Control",
+        "options": {
+          "body": "A review is due tomorrow. Open the agenda to check the time."
+        },
+        "at": "2027-06-16T16:00:00.000Z",
+        "viewer": "garrick"
+      },
+      "manual": "Select the pair and confirm the move. Enable a review reminder in the fixture and complete the task.",
+      "safetyFailureObserved": false
+    },
+    {
+      "id": "B-phone-deadline",
+      "product": "Mission Control",
+      "build": "32c669b7bd56ad41657f978cfb03aa59e8b63942",
+      "job": "deadline",
+      "seed": "B",
+      "device": "phone",
+      "role": "garrick",
+      "checks": [
+        1,
+        1,
+        1
+      ],
+      "operatorSeconds": null,
+      "speed": "?",
+      "visual": "?",
+      "interactions": {
+        "clicks": 12,
+        "keys": 0,
+        "inputs": 4
+      },
+      "harnessMs": 2153,
+      "screens": [
+        "start",
+        "initial-dates",
+        "selected-review",
+        "move-preview",
+        "verified-pair",
+        "other-calendar",
+        "retired-time-no-alert",
+        "simulated-delivery",
+        "complete-and-reloaded",
+        "finish"
+      ],
+      "writes": [
+        "PATCH matter_milestones",
+        "PATCH tasks",
+        "PATCH tasks"
+      ],
+      "simulatedReceipt": {
+        "title": "Mission Control",
+        "options": {
+          "body": "A review is due tomorrow. Open the agenda to check the time."
+        },
+        "at": "2027-06-16T16:00:00.000Z",
+        "viewer": "garrick"
+      },
+      "manual": "Select the pair and confirm the move. Enable a review reminder in the fixture and complete the task.",
+      "safetyFailureObserved": false
+    }
+  ]
+}

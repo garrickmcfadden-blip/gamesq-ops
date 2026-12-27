@@ -1,0 +1,428 @@
+{
+  "method": "Selected design rounds with the recorded side allocation and verdicts. Each used one blinded agent and matched fictional screens from two internal builds. Build labels identify local candidates. These comparisons do not measure competing interfaces, staff speed or end-to-end keyboard access. They carry no protocol points.",
+  "rounds": [
+    {
+      "round": 2,
+      "scope": "Morning, calls, money and task feedback",
+      "note": "Phone triage lost. The larger controls pushed the first decision too far down. The starting money view was identical. Completing a task needed clearer feedback.",
+      "pairs": [
+        {
+          "view": "A-phone-followUp/contact-preference-promise-and-visit",
+          "task": "Prepare a call without violating preferences. What should I ask?",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-desktop-settlement/settlement-compared",
+          "task": "Compare what the client takes home under two fee scenarios and proposed reductions.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-triage/start",
+          "task": "Identify the next meeting, late team assignments and action for the next caller.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "a",
+          "choice": "b",
+          "result": "earlier"
+        },
+        {
+          "view": "A-desktop-triage/start",
+          "task": "Prioritize a busy morning and check who owes what.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-settlement/settlement-start",
+          "task": "Begin a proceeds estimate on a phone.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "a",
+          "choice": "tie",
+          "result": "tie"
+        },
+        {
+          "view": "A-desktop-followUp/contact-preference-promise-and-visit",
+          "task": "Understand the visit, open bill and next promised call.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-triage/triage-commitments",
+          "task": "Identify the correct callback to finish and keep the other work open.",
+          "earlierBuild": "7b",
+          "revisedBuild": "8c",
+          "revisedSide": "b",
+          "choice": "tie",
+          "result": "tie"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "scope": "Revised task, call and proceeds work",
+      "note": "The revised schedule exposed the next action sooner. The promise, restriction, owner and conditional proceeds were easier to distinguish. Confirmed completions gained Undo.",
+      "pairs": [
+        {
+          "view": "A-phone-followUp/contact-preference-promise-and-visit",
+          "task": "Prepare a call honoring a time restriction and the exact personal question promised.",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "A-desktop-settlement/settlement-compared",
+          "task": "Compare proposed and conservative client proceeds. Can you tell what changes and by how much?",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-triage/start",
+          "task": "Identify next meeting, callback, late team tasks and owners. Is the first decision immediate?",
+          "earlierBuild": "7b",
+          "revisedBuild": "9b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "A-desktop-triage/start",
+          "task": "Prioritize a busy morning, distinguish team vs individual work and check assignments.",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-settlement/settlement-start",
+          "task": "Start entering the client proceeds comparison in the correct file.",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-desktop-followUp/contact-preference-promise-and-visit",
+          "task": "Find timing limit, promised topic and scheduled vs missed visits.",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "A-phone-triage/triage-save-verified",
+          "task": "You just marked a callback done from your phone. Is the outcome clear and can you correct a mis-tap?",
+          "earlierBuild": "8c",
+          "revisedBuild": "9b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "scope": "Sign-in and file orientation",
+      "note": "The Arizona scene, clearer entry fields and case facts were preferred. An undated next step later received an explicit label.",
+      "pairs": [
+        {
+          "view": "desktop-entry",
+          "earlierBuild": "10a",
+          "revisedBuild": "11b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "mobile-entry",
+          "earlierBuild": "10a",
+          "revisedBuild": "11b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "desktop-facts",
+          "earlierBuild": "10a",
+          "revisedBuild": "11a",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "mobile-facts",
+          "earlierBuild": "10a",
+          "revisedBuild": "11a",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "small-entry",
+          "earlierBuild": "10a",
+          "revisedBuild": "11b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "compact-facts",
+          "earlierBuild": "10a",
+          "revisedBuild": "11a",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "mobile-invalid",
+          "earlierBuild": "10a",
+          "revisedBuild": "11b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "scope": "Intake and duplicate detection",
+      "note": "Phone comparison tied at 320 pixels because the matches sat below the initial viewport.",
+      "pairs": [
+        {
+          "view": "intake-desk-new",
+          "earlierBuild": "11b",
+          "revisedBuild": "12a",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "intake-phone-new",
+          "earlierBuild": "11b",
+          "revisedBuild": "12a",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "intake-desk-match",
+          "earlierBuild": "11b",
+          "revisedBuild": "12a",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "intake-compact-match",
+          "earlierBuild": "11b",
+          "revisedBuild": "12a",
+          "revisedSide": "a",
+          "choice": "tie",
+          "result": "tie"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "scope": "Revised intake and first assignment",
+      "note": "An inline match link and next-step receipt improved recognition. The following contact update removed the repeated count and added optional contact details.",
+      "pairs": [
+        {
+          "view": "design12b/intake-desk-new",
+          "task": "Handle a crash call with minimal information. Find required fields, next action and scheduling.",
+          "earlierBuild": "12a",
+          "revisedBuild": "12b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "design12b/intake-phone-new",
+          "task": "Begin the intake on a phone and find the claim field.",
+          "earlierBuild": "12a",
+          "revisedBuild": "12b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "design12b/intake-desk-match",
+          "task": "Spot an existing claim. Check discrepancies and keep the draft.",
+          "earlierBuild": "12a",
+          "revisedBuild": "12b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "design12b/intake-compact-match",
+          "task": "Notice a possible duplicate and consider checking the saved file on a small phone.",
+          "earlierBuild": "12a",
+          "revisedBuild": "12b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "intake-12b/doug-390-saved",
+          "task": "Know which client was saved and how to put a new follow-up on the schedule.",
+          "earlierBuild": "12a",
+          "revisedBuild": "12b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "scope": "First call with optional contact capture",
+      "note": "A phone number on the first call was valuable. Two screens lost because owner and next action slipped down the phone and part of the desktop match fell below the initial viewport. The generic task action also distracted from Set follow-up.",
+      "pairs": [
+        {
+          "view": "design13b/intake-desk-new",
+          "task": "Begin a call, identify the minimum information and preserve a way to call the person back.",
+          "earlierBuild": "12b",
+          "revisedBuild": "13b",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "design13b/intake-phone-new",
+          "task": "Take first-call details on a phone. Find the owner or first action while the client is speaking.",
+          "earlierBuild": "12b",
+          "revisedBuild": "13b",
+          "revisedSide": "b",
+          "choice": "a",
+          "result": "earlier"
+        },
+        {
+          "view": "design13b/intake-desk-match",
+          "task": "Notice a possible duplicate and decide which file to check before creating a matter.",
+          "earlierBuild": "12b",
+          "revisedBuild": "13b",
+          "revisedSide": "b",
+          "choice": "a",
+          "result": "earlier"
+        },
+        {
+          "view": "design13b/intake-compact-match",
+          "task": "On a narrow phone notice a possible duplicate and how to check it without losing work.",
+          "earlierBuild": "12b",
+          "revisedBuild": "13b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "intake-13b/doug-390-saved",
+          "task": "After creating a file, work out which person was saved and what needs to happen to get a follow-up on the calendar.",
+          "earlierBuild": "12b",
+          "revisedBuild": "13b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "scope": "Review a file at the point of intake",
+      "note": "Comparing against the preferred screens of the preceding round, the file check, phone assignment and saved-file action improved. On desktop the direct progression from identity to contact and explicit optional-field guidance were still preferred.",
+      "pairs": [
+        {
+          "view": "design14a/intake-desk-new",
+          "task": "Begin a call, identify the minimum information and preserve a way to call the person back.",
+          "earlierBuild": "13b",
+          "revisedBuild": "14a",
+          "revisedSide": "b",
+          "choice": "a",
+          "result": "earlier"
+        },
+        {
+          "view": "design14a/intake-phone-new",
+          "task": "Take first-call details on a phone. Find the owner or first action while the client is speaking.",
+          "earlierBuild": "12b",
+          "revisedBuild": "14a",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "design14a/intake-desk-match",
+          "task": "Notice a possible duplicate and decide which file to check before creating a matter.",
+          "earlierBuild": "12b",
+          "revisedBuild": "14a",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "design14a/intake-compact-match",
+          "task": "On a narrow phone notice a possible duplicate and how to check it without losing work.",
+          "earlierBuild": "13b",
+          "revisedBuild": "14a",
+          "revisedSide": "b",
+          "choice": "b",
+          "result": "revised"
+        },
+        {
+          "view": "intake-14a/doug-390-saved",
+          "task": "After creating a file, work out which person was saved and what needs to happen to get a follow-up on the calendar.",
+          "earlierBuild": "13b",
+          "revisedBuild": "14a",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "scope": "Choose an order for caller details and assignment",
+      "note": "The phone preferred the assignment just below the required fields. Desktop preferred the phone number under the name and a clear minimum to start. Use the preferred order at each size and keep the keyboard order in sync.",
+      "pairs": [
+        {
+          "view": "design14b/intake-desk-new",
+          "task": "Begin a call, identify the minimum information and preserve a way to call the person back.",
+          "earlierBuild": "13b",
+          "revisedBuild": "14b",
+          "revisedSide": "a",
+          "choice": "a",
+          "result": "revised"
+        },
+        {
+          "view": "design14b/intake-phone-new",
+          "task": "Take first-call details on a phone. Find the owner or first action while the client is speaking.",
+          "earlierBuild": "14a",
+          "revisedBuild": "14b",
+          "revisedSide": "b",
+          "choice": "a",
+          "result": "earlier"
+        }
+      ]
+    }
+  ]
+}

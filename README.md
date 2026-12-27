@@ -22,10 +22,16 @@ npm run start -- --hostname 127.0.0.1 --port 49490
 
 In a second shell, make the Playwright package available to Node, either through NODE_PATH or an isolated development install. Use its Chromium browser or set PLAYWRIGHT_CHROMIUM_EXECUTABLE to a local Chromium executable. Run `npm run test:browser`. This covers mock sign-in, staff views, follow-ups, case routing, date handling, private downloads and write recovery. Rebuild with the right configuration before switching environments. Production checks can use the public sign-in page without signing in.
 
-See [the comparison and release notes](BENCHMARKS.md) for the scenarios and known gaps.
+Run `npm run test:timing` for delayed and same-day entries, changed team events and denied reads. Use `npm run test:access` for axe scans on desktop and phone. Set `MC_AXE_DETAILS=1` to print unresolved nodes. Use `node tests/browser/contrast.cjs` for additional contrast and keyboard checks. These samples cannot establish conformance across every page and state.
+
+Review [the measured results](BENCHMARK-RESULTS.md), [the original protocol](BENCHMARK-PROTOCOL.md) and [earlier design comparisons](BENCHMARKS.md).
 
 ### Two-person workflow rehearsal
 
 Use the isolated fictional build described above. Run `npm run benchmark` for the supported jobs or `npm run benchmark -- resume handoff` for a subset. Set `MC_EVIDENCE` to a new directory outside the project to retain fictional screenshots and observations. Keep a different directory per run to preserve the first attempt. The benchmark runs the two seed sets in [the test protocol](BENCHMARK-PROTOCOL.md), each on desktop and phone with independent signed-in browser contexts sharing one synthetic database. All timing includes test instrumentation. Counts include verifier interactions and omit typing replaced with a fill action. These runs test software behavior and do not measure staff speed.
 
-Matter note drafts stay in the signed-in tab's memory, separately for each file. Use the unfinished note button to return. Save before reloading, closing or signing out. A failed confirmation preserves the draft and retries the same ID. The settlement worksheet is temporary. Print it only to an appropriate destination if a copy is needed. Its changes never update the payment ledger.
+## Working safely
+
+Intake and note drafts stay in the signed-in tab’s memory. Each file has its own note draft. Use the unfinished note button to return. Save before reloading, closing or signing out. A failed confirmation preserves the draft and retries the same ID. The settlement worksheet is temporary. Print it only to an appropriate destination if a copy is needed. Its changes never update the payment ledger.
+
+An intake can save a matter, a separate optional client contact and a separately assigned task. Failed confirmations need review. Retry the original pending write before starting a new one. Name and claim matches use the loaded workspace. They do not enforce uniqueness across devices. A paired response and review move has two separately verified writes. Keep an independent official calendar. For the exact recovery controls and role boundaries see [the firm guide](DAILY-BRIEF.md).

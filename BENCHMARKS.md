@@ -1,4 +1,6 @@
-# How GAMESQ tested Mission Control
+# Early Mission Control design comparisons
+
+The tables below document the exploratory rounds. See [the later predeclared workflow tests](BENCHMARK-RESULTS.md) for the two-reader assessment, fictional browser runs, exceptions and current limits.
 
 ## The standard for this firm
 
@@ -34,7 +36,7 @@ Early feedback led to a compact mobile layout, clearer dates, direct calls, a se
 
 In the team comparison, the judge preferred GAMESQ for morning triage, case state, engagement, bottlenecks and settlement judgment. The other side won resuming interrupted work, automatic communication capture and calendar delivery. That feedback led to exact task focus, a rapid keyboard regression check and a warning about possible replies before another call.
 
-The final judge favored GAMESQ for morning triage, returning to specific work, case state, bottlenecks and settlement judgment. Automated outreach, automatic message capture and synchronized calendar delivery remained stronger in the references. That is a majority of workflow preferences with a one-point deficit in summed scores. Both results matter. The handoff test now exercises the exact open-task row, routes a possible text reply to history, and compares a changed appointment time.
+The last judge in this exploratory series favored GAMESQ for morning triage, returning to specific work, case state, bottlenecks and settlement judgment. Automated outreach, automatic message capture and synchronized calendar delivery remained stronger in the references. That is a majority of workflow preferences with a one-point deficit in summed scores. Both results matter. The handoff test now exercises the exact open-task row, routes a possible text reply to history, and compares a changed appointment time.
 
 ## What still needs proof
 
