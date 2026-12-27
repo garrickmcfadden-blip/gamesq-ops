@@ -120,6 +120,7 @@ export function TaskPlanAction({ task }: { task: Task }) {
   if (!attorney || task.status === 'done' || (!needs.owner && !needs.due && !before)) return null;
   const matter = matters.find(row => row.id === task.matterId);
   if (!matter || !isOpenMatter(matter)) return null;
+  if (!matter.status?.trim()) return <p className="task-plan-status">Check the file status in Details before assigning work.</p>;
   let stale = false;
   try {
     const current = taskKey(task);

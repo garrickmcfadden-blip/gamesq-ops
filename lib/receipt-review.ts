@@ -42,8 +42,8 @@ export function reviewReceipt(matter: Matter, data: Sources, today: string): Rev
   const billsComplete = marker?.medicalBillsComplete === true;
   const result: Review = { matterId: matter.id, recordsComplete, billsComplete, conflicts: [] };
 
-  // This is a calendar day for the file. Waiting items have only free-text
-  // ages, and cannot establish an individual provider's request date.
+  // This calendar day is file-wide. A waiting item's individual request date
+  // has a separate clock and cannot establish this milestone or receipt.
   const first = marker?.recordsFirstOrderedAt;
   if (!first) result.dateIssue = 'missing';
   else if (!localDay(first)) result.dateIssue = 'invalid';

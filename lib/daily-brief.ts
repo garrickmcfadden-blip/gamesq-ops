@@ -64,7 +64,7 @@ export function clientCallList(rows: BriefRow[], view: CallView, today: string) 
 // These fields are entered as calendar dates in the existing milestone editor.
 function milestoneDay(value?: string) { return localDay(value?.slice(0, 10)); }
 
-function recentHistory(entries: ActivityItem[], today: string) {
+export function recentHistory(entries: ActivityItem[], today: string) {
   const history = new Map<string, History>();
   for (const entry of entries) {
     // A generic call might be to the carrier. Only count explicit completed events.

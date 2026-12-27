@@ -1,0 +1,176 @@
+{
+  "method": "Each round used a separate AI judge. Written comparisons use anonymized descriptions of the workflows and their limits. Each image pair compares two builds of Mission Control with fictional files. The judge received questions, cards and paired images without product names in the cards, build identifiers, answer keys, source links, previous feedback or earlier results.",
+  "prior": "531a4c127f765b71858f23272ba82f317b332031",
+  "sources": [
+    [
+      "https://supportcenter.casepeer.com/en/articles/9344077-case-review-report",
+      "https://supportcenter.casepeer.com/en/articles/9344106-open-cases-report",
+      "https://supportcenter.casepeer.com/en/articles/9344130-how-is-the-date-in-the-client-communication-column-triggered-in-reports"
+    ],
+    [
+      "https://supportcenter.casepeer.com/en/articles/9344101-medical-requests-report",
+      "https://supportcenter.casepeer.com/en/articles/9343827-update-the-records-status"
+    ]
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "tree": "f11edce955d561e6fbc14f061cb0c2b5aef2b6d6",
+      "cards": [
+        {
+          "task": "In a single morning, work through a filtered list of twelve open files. Check the stage, last completed client conversation, next task, owner and due date. Step out to history, handle an interruption, then find every file still needing verification. Do not write a review note just to track navigation.",
+          "A": "A case review report tracks case age, treatment, last review and communication alongside costs and coverage. Open a separate detail window, read or add case review notes to update last review. An open cases report filters by status and owner and supports tasks and notes. An outgoing text can update the communication date. Review history persists for the team.",
+          "B": "Select a group by client or by missing assignments, stage, dates or contact. Work through fixed IDs even after editing a file removes it from the filter. See dated conversations separately from attempts. Return to the same client from history. Before counting a check compare saved fields and open tasks, keep mismatches and incomplete files in a separate list. Session progress is private and lost on reload.",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "An injury practice must find outstanding provider requests over 21 days old, distinguish two requests on one file, identify dates still missing, and assign one dated follow-up for an older request.",
+          "A": "Filter by request day, age group, owner or client and search by provider or item. Compare each request to the file's first order. Unverified date labels stay separate. The list uses exact same-file provider names, and unmatched items are grouped separately. Open the exact item or prefill a dated task. No separate per-provider receipt status. File-level check marks stay independent.",
+          "B": "A dedicated medical requests report shows outstanding bills and records, with filters for unrequested and cancelled items, dates, providers, staff, request type, specialty and treatment status. Search, sort and open the row menu for assignment, note or task. Status can be updated per provider, including received and unavailable. Behavior with older free-text age labels is unspecified.",
+          "candidate": "A",
+          "pick": "A"
+        }
+      ],
+      "screens": [
+        {
+          "task": "Verify the next step and owner while working through a dozen open cases. What can you confirm before moving on?",
+          "state": "one-1440",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "On the phone, verify the last successful conversation and then either set the file aside or advance.",
+          "state": "one-390",
+          "candidate": "A",
+          "pick": "insufficient"
+        },
+        {
+          "task": "Distinguish requests by age on the same case and identify unknown dates.",
+          "state": "provider-1440",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "Find which provider needs a follow-up and select the appropriate action on the phone.",
+          "state": "provider-390",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "Select a subset of files missing concrete next steps and start working through it.",
+          "state": "list-390",
+          "candidate": "A",
+          "pick": "A"
+        }
+      ],
+      "limits": "Phone actions were out of frame. Progress was lost on reload."
+    },
+    {
+      "round": 2,
+      "tree": "08b6b0b8bb18d1f9fb2f56e79b02f51414512fec",
+      "cards": [
+        {
+          "task": "In a single morning, work through a filtered list of twelve open files. Check the stage, last completed client conversation, next task, owner and due date. Step out to history, handle an interruption, then find every file still needing verification. Do not write a review note just to track navigation.",
+          "A": "Filter files by client or issues with assignments, stage, dates or contact. The list stays fixed when edits clear a filter. Conversations and attempts have separate dates. Open history and return. A check compares saved fields and tasks, leaving missing or changed entries for review. Optional same-tab progress survives reload through today, with no shared review history.",
+          "B": "A case review report tracks case age, treatment, last review and communication alongside costs and coverage. Open a separate detail window, read or add case review notes to update last review. An open cases report filters by status and owner and supports tasks and notes. An outgoing text can update the communication date. Review history persists for the team.",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "An injury practice must find outstanding provider requests over 21 days old, distinguish two requests on one file, identify dates still missing, and assign one dated follow-up for an older request.",
+          "A": "A dedicated medical requests report shows outstanding bills and records, with filters for unrequested and cancelled items, dates, providers, staff, request type, specialty and treatment status. Search, sort and open the row menu for assignment, note or task. Status can be updated per provider, including received and unavailable. Behavior with older free-text age labels is unspecified.",
+          "B": "Search by provider, client, claim or item and filter by age or file owner. Each request shows its age and first file order. Unverified dates and unmatched names stay separate. Match by provider name on this file. Open one item or start a task prefilled with file, provider and item. There is no per-provider receipt status.",
+          "candidate": "B",
+          "pick": "B"
+        }
+      ],
+      "screens": [
+        {
+          "task": "Verify the next step and owner while working through a dozen open cases. What can you confirm before moving on?",
+          "state": "one-1440",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "On the phone, verify the last successful conversation and then either set the file aside or advance.",
+          "state": "one-390",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "Distinguish requests by age on the same case and identify unknown dates.",
+          "state": "provider-1440",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "Find which provider needs a follow-up and select the appropriate action on the phone.",
+          "state": "provider-390",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "Select a subset of files missing concrete next steps and start working through it.",
+          "state": "list-390",
+          "candidate": "B",
+          "pick": "B"
+        }
+      ],
+      "limits": "The reviewer could not see the selected subset size or determine whether a matching follow-up existed."
+    },
+    {
+      "round": 3,
+      "tree": "d0d90cff77055717021103e4493aed8facd2980d",
+      "cards": [
+        {
+          "task": "In a single morning, work through a filtered list of twelve open files. Check the stage, last completed client conversation, next task, owner and due date. Step out to history, handle an interruption, then find every file still needing verification. Do not write a review note just to track navigation.",
+          "A": "A case review report tracks case age, treatment, last review and communication alongside costs and coverage. Open a separate detail window, read or add case review notes to update last review. An open cases report filters by status and owner and supports tasks and notes. An outgoing text can update the communication date. Review history persists for the team.",
+          "B": "Choose open files by client or by task, stage, contact and calendar flags. A fixed list preserves progress while correcting fields and returning from History. See completion, log and attempt dates separately. Compare saved entries before advancing. Missing and changed entries stay listed. Optional progress survives a reload in this tab today, with no team review log.",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "An injury practice must find outstanding provider requests over 21 days old, distinguish two requests on one file, identify dates still missing, and assign one dated follow-up for an older request.",
+          "A": "Search by provider, client, claim or item and filter by age or file owner. Compare request age to the first order. Undated and unmatched names are separate. Open a provider request or assign and date a prefilled task. Exact-title follow-ups on the file link to existing tasks. Differently named tasks may be missed. Receipt remains unconfirmed at request level.",
+          "B": "A dedicated medical requests report shows outstanding bills and records, with filters for unrequested and cancelled items, dates, providers, staff, request type, specialty and treatment status. Search, sort and open the row menu for assignment, note or task. Status can be updated per provider, including received and unavailable. Behavior with older free-text age labels is unspecified.",
+          "candidate": "A",
+          "pick": "A"
+        }
+      ],
+      "screens": [
+        {
+          "task": "Verify the next step and owner while working through a dozen open cases. What can you confirm before moving on?",
+          "state": "one-1440",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "On the phone, verify the last successful conversation and then either set the file aside or advance.",
+          "state": "one-390",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "Distinguish requests by age on the same case and identify unknown dates.",
+          "state": "provider-1440",
+          "candidate": "B",
+          "pick": "B"
+        },
+        {
+          "task": "Find which provider needs a follow-up and select the appropriate action on the phone.",
+          "state": "provider-390",
+          "candidate": "A",
+          "pick": "A"
+        },
+        {
+          "task": "Select a subset of files missing concrete next steps and start working through it.",
+          "state": "gaps-390",
+          "candidate": "B",
+          "pick": "B"
+        }
+      ],
+      "limits": "Matching task titles may refer to separate requests. The screens do not establish receipt or verify source documents."
+    }
+  ]
+}

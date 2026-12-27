@@ -1,7 +1,7 @@
 import { dayGap, localDay } from './calendar-day';
-import type { BriefRow } from './daily-brief';
+import { touchText, type BriefRow } from './daily-brief';
 import { taskPlanNeeds } from './task-saves';
-import type { MatterMilestone, Task } from './types';
+import type { ActivityItem, MatterMilestone, Task } from './types';
 
 export const checkFilters = [
   ['all', 'All open'], ['plan', 'Task gaps'], ['contact', 'Conversation'],
@@ -34,7 +34,23 @@ function calendarSignals(row: BriefRow, m: MatterMilestone|undefined, today: str
   }).sort((a,b)=>(a.day || 'z').localeCompare(b.day || 'z'));
 }
 
-export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMilestone[], today: string) {
+// A late entry has a separate log date. Match only the completed conversation
+// marker for this file and day. Repeated entries use the earliest valid log.
+export function completionSource(entries:readonly ActivityItem[],id:string,day?:string) {
+  if(!day) return;
+  const marker=touchText('reached',day);
+  return entries.filter(a=>a.matterId===id && a.type==='note' && a.id && !a.id.startsWith('activity-') && a.summary===marker)
+    .map(a=>({id:a.id,logged:localDay(a.createdAt)}))
+    .sort((a,b)=>(a.logged||'z').localeCompare(b.logged||'z') || a.id.localeCompare(b.id))[0];
+}
+export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMilestone[], today: string, activity:readonly ActivityItem[]=[]) {
+  const sources=new Map<string,ActivityItem[]>();
+  for (const item of activity) {
+    if(item.type!=='note' || !item.matterId) continue;
+    const list=sources.get(item.matterId) || [];
+    list.push(item);
+    sources.set(item.matterId,list);
+  }
   const byId = new Map(milestones.map(m=>[m.matterId,m]));
   const open = new Map<string, Task[]>();
   for (const task of tasks) {
@@ -57,16 +73,18 @@ export function checkFiles(rows: BriefRow[], tasks: Task[], milestones: MatterMi
       a.task.id.localeCompare(b.task.id));
     const dates = calendarSignals(row, m, today);
     const signal = stageSignal(matter.stage, m, today);
+    const statusMissing = !matter.status?.trim();
     const flags = {
       all: true,
       plan: !steps.length || steps.some(step=>!!step.missing),
       contact: !row.history.reached || !!unansweredSince || !!(nextContact && nextContact <= today),
-      stage: !!signal,
+      stage: !!signal || statusMissing,
       dates: dates.some(d=>d.check),
     };
     const count = Number(flags.plan)+Number(flags.contact)+Number(flags.stage)+Number(flags.dates);
     const time = dates.find(d=>d.day && d.check)?.day;
-    return {row, steps, dates, signal, flags, count, time};
+    const source=completionSource(sources.get(matter.id) || [],matter.id,row.history.reached);
+    return {row, steps, dates, signal, statusMissing, milestone:m, flags, count, time, source};
   }).sort((a,b)=>(a.time||'z').localeCompare(b.time||'z') ||
     Number(b.flags.plan)-Number(a.flags.plan) || b.count-a.count ||
     a.row.matter.client.localeCompare(b.row.matter.client) || a.row.matter.id.localeCompare(b.row.matter.id));

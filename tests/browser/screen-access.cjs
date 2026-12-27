@@ -55,6 +55,13 @@ async function visit(role) {
       await page.keyboard.press('Escape');
       await check.getByRole('button',{name:'Log conversation'}).first().click();
       await inspect(page, 'Verify conversation');
+      await button(check,'Cancel').click();
+      await check.getByRole('button',{name:/^Start review/}).click();
+      await inspect(page,'File review');
+      await button(check,'Summary').click();
+      await inspect(page,'Review summary');
+      await button(check,'End review').click();
+      await button(check,'Clear progress').click();
       await button(nav, 'Matters').click();
       await inspect(page, 'Matters');
       await button(page, 'New matter').click();
@@ -77,6 +84,8 @@ async function visit(role) {
         await button(nav, name).click();
         await inspect(page, name);
       }
+      await page.locator('.records-aging').getByRole('button',{name:/Provider requests/i}).first().click();
+      await inspect(page,'Provider requests');
       await page.locator('.firm-metrics').getByRole('button', { name: /^Show .*missing .*Projected/ }).click();
       await inspect(page,'Missing projections');
       const fees=page.getByRole('region',{name:'Fee receipts'});
@@ -145,7 +154,7 @@ function report() {
   try {
     await visit('anonymous');
     await visit('garrick');
-    assert.equal(scans.length, 42);
+    assert.equal(scans.length, 48);
   } finally {
     report();
   }

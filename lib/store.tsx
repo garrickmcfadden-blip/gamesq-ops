@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useAutosave, useGuardedRows, useLeaveWarning } from './use-guarded-rows';
 import { useReviewMoves } from './use-review-moves';
 import type { MatterIntake } from './intake-receipt';
+import type { WaitingFields } from './request-age';
 import type { ReviewPair } from './review-shift';
 import { localDay } from './calendar-day';
 import { touchLabels, touchText, isOpenMatter, type TouchKind } from './daily-brief';
@@ -60,7 +61,7 @@ interface MissionControlContextValue {
   deleteMoneyItem: (moneyItemId: string) => Promise<void>;
   deleteMatterNote: (noteId: string) => Promise<void>;
   updateEvent: (eventId: string, input: { title: string; kind: string; startsAt?: string }) => Promise<boolean>;
-  updateWaitingItem: (waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }) => Promise<boolean>;
+  updateWaitingItem: (before: WaitingItem, input: WaitingFields) => Promise<boolean>;
   updateMoneyItem: (moneyItemId: string, input: { status: string; amount?: string; next?: string }) => Promise<boolean>;
   hydrated: boolean;
   recordTouch: (matterId: string, kind: TouchKind, day: string) => Promise<boolean>;
@@ -528,16 +529,20 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
         return true;
       } catch {void reloadAfterFailure(); pulseStatus({type:'error',message:'Event update unconfirmed. Check the calendar.'});return false;}
     },
-    updateWaitingItem: async (id,input) => {
-      const row=waitingOn.find(item=>item.id===id);
-      if(!row || row.matterId!==selectedMatterId)return false;
+    updateWaitingItem: async (before,input) => {
+      const { id, matterId } = before;
+      if(matterId!==selectedMatterId || !waitingOn.some(item=>item.id===id && item.matterId===matterId))return false;
       pulseStatus({type:'saving',message:'Saving waiting item changes…'});
       try {
-        await updateWaitingItemRecord(id,input,row.matterId);
-        setWaitingOn(current=>current.map(item=>item.id===id ? {...item,...input,age:input.age||'',next:input.next||''}:item));
+        await updateWaitingItemRecord(before,input);
+        setWaitingOn(current=>current.map(item=>item.id===id && item.matterId===matterId ? {...item,...input}:item));
         pulseStatus({type:'success',message:'Waiting item updated.'});
         return true;
-      } catch {pulseStatus({type:'error',message:'Waiting item update unconfirmed.'});return false;}
+      } catch {
+        void reloadAfterFailure();
+        pulseStatus({type:'error',message:'Waiting item update unconfirmed. Check the saved item before retrying.'});
+        return false;
+      }
     },
     updateMoneyItem: async (id,input) => {
       const row=money.find(item=>item.id===id);

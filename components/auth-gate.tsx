@@ -4,10 +4,13 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { SignInLandscape } from './sign-in-landscape';
 import { supabase } from '@/lib/supabase';
+import { clearReviewBookmark } from '@/lib/bookmark-storage';
 
 // Selects the appropriate workspace tools. Supabase policies still control data access.
 const SignOut = createContext<() => void>(()=>{});
 export const useSignOut = () => useContext(SignOut);
+const AttorneyId = createContext('');
+export const useAttorneyId = () => useContext(AttorneyId);
 const AttorneyView = createContext(false);
 export const useAttorneyView = () => useContext(AttorneyView);
 
@@ -104,7 +107,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     setMessage('Check your email for the sign-in link.');
   }
 
+  useEffect(() => {
+    if (!loading && viewer?.email?.toLowerCase() !== 'garrick@gamesqlaw.com') clearReviewBookmark();
+  }, [viewer, loading]);
+
   async function signOut() {
+    clearReviewBookmark();
     await supabase.auth.signOut();
     setViewer(null);
   }
@@ -144,7 +152,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <SignOut.Provider value={signOut}>
       <AttorneyView.Provider key={viewer.id} value={viewer.email?.toLowerCase() === 'garrick@gamesqlaw.com'}>
-        {children}
+        <AttorneyId.Provider value={viewer.email?.toLowerCase() === 'garrick@gamesqlaw.com' ? viewer.id : ''}>
+          {children}
+        </AttorneyId.Provider>
       </AttorneyView.Provider>
     </SignOut.Provider>
   );

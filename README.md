@@ -2,7 +2,7 @@
 
 Mission Control is the firm's Next.js workspace for client follow-up, tasks, calendar events, matters and payments. It reads and writes the connected Supabase project. Start with [Garrick’s daily brief](DAILY-BRIEF.md).
 
-See the [open-file release checks and known limits](FILE-CHECK-RESULTS.md) for the latest rehearsal.
+Start with [the one-file review guide](DAILY-BRIEF.md#work-one-file-at-a-time) and [the provider request guide](DAILY-BRIEF.md#check-a-provider-request). See [the latest release checks and limitations](REVIEW-RESULTS.md) and the [previous open-file and fee comparison](FILE-CHECK-RESULTS.md).
 
 ## Local development
 

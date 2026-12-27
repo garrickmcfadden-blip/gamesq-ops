@@ -95,3 +95,95 @@
 .workspace-shell .records-aging .receipt-discrepancies button {
   min-height:44px;background:#fff;color:#174975;border:1px solid #dec3a5;padding:8px 14px
 }
+
+.records-aging .request-view, .records-aging .request-find {
+  display: flex; align-items: center; gap: 10px; margin: 0 var(--order-inset) 14px;
+}
+.records-aging .request-view {
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--order-inset));
+  display: inline-grid;
+  grid-template-columns: minmax(0,auto) minmax(0,auto);
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #edf2f9;
+}
+.records-aging .request-view button { background: none; min-height: 40px; padding: 7px 14px; }
+.records-aging .request-view button[aria-pressed=true] {
+  background: white; color: #112947; box-shadow: 0 1px 3px #23395d30, inset 0 0 0 1px #cbd7e6;
+}
+.records-aging .request-view strong { margin-left: 5px; color: #30537c; font-variant-numeric:tabular-nums; }
+.records-aging .request-find input {
+  flex: 0 1 310px; border: 1px solid #a5b4c6; border-radius: 8px; padding: 8px 12px; width: 100%;
+  min-width: 225px; min-height: 44px; font-size: 15px; color: #192f4d; background: white;
+}
+.records-aging .request-find p { flex: 1 1 340px; }
+.records-aging .records-age > span {
+  display: block; color: #51637d; font-size: 12px; font-weight: 560; margin-bottom: 3px;
+}
+.records-aging .records-age[data-over=true] strong { color: #8d370d; }
+.records-aging .provider-request p { margin-top: 3px; }
+.records-aging .provider-receipt {
+  display: inline-block; margin-top: 4px; padding: 2px 6px;
+  border-radius: 5px; color: #76411b; background: #fff3e7; font-size: 12px; font-weight: 560;
+}
+.records-aging .provider-task span {
+  display: block; margin-top: 2px; color: #3c5370; font-size: 12px; font-weight: 500; line-height: 1.33;
+}
+.records-aging .other-requests { border-top: 1px solid #dfe6ee; padding: 0 var(--order-inset) 9px; }
+.records-aging .other-requests summary, .request-queue summary {
+  min-height: 44px; padding-block: 12px; color: #1b406a; font-weight: 600; cursor: pointer;
+}
+.records-aging .other-requests li {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; align-items: center;
+  border-top: 1px solid #e7ecf4; margin-top: 8px; padding: 10px 0;
+}
+.records-aging .other-requests li b { color: #192b4b; }
+.request-day { overflow-wrap: anywhere; display: grid; gap: 5px; min-width: 0; }
+.request-day label { display: grid; gap: 5px; min-width: 0; color: #233858; font-size: 14px; font-weight: 590; }
+.request-day input { width: 100%; min-width: 0; min-height: 44px; }
+.request-day input:invalid { border-color: #97350e; }
+.request-day small { color: #4b607b; font-size: 13px; line-height: 1.4; }
+.request-day [role=alert] { color: #97350e; }
+.request-queue { display: grid; gap: 8px; font-size: 14px; overflow-wrap: anywhere; }
+.request-queue p { color: #50637c; }
+.workspace-shell .request-queue button {
+  display: grid; gap: 4px; width: 100%; padding: 12px; border: 1px solid #dce5ef;
+  border-radius: 8px; text-align: left; color: #243854; background: white;
+}
+.workspace-shell .request-queue button:hover { background: #f3f7fc; }
+.request-queue button strong { color: #8d370d; font-size: 13px; font-weight: 600; }
+.request-queue details button { margin-top: 8px; }
+.request-queue details button strong { color: #475b75; }
+.workspace-shell .request-queue :is(button,summary):focus-visible,
+.workspace-shell .records-aging :is(button,input,summary):focus-visible {
+  outline: 3px solid #245889; outline-offset: 2px;
+}
+@container orders (max-width: 770px) {
+  .records-aging .request-view, .records-aging .request-find, .records-aging .other-requests { --order-inset: 15px; }
+  .records-aging .request-view button { font-size: 14px; min-height: 44px; }
+  .records-aging .request-find { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .records-aging .request-find input { font-size: 16px; min-width: 0; }
+}
+@container orders (max-width: 520px) {
+  .records-aging[data-request-view=true] header { padding-block: 12px 8px; gap: 8px; }
+  .records-aging[data-request-view=true] :is(.request-view,.receipt-discrepancies,.request-find) { margin-bottom: 8px; }
+  .records-aging[data-request-view=true] .records-note { padding-block: 4px 8px; }
+  .records-aging .request-find p { display: none; }
+  .records-aging .request-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .workspace-shell .records-aging .request-tabs button { flex-direction: row; gap: 6px; padding: 6px; min-height: 44px; }
+  .records-aging .request-view button { padding-inline: 5px; font-size: 13px; }
+  .records-aging .request-view { width: 100%; }
+}
+@container orders (min-width: 316px) and (max-width: 520px) {
+  .records-aging .request-tabs { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .workspace-shell .records-aging .request-tabs button {
+    flex-direction: column-reverse; justify-content: end; gap: 3px; padding: 6px 3px; text-wrap: balance;
+  }
+  .records-aging .request-tabs span { margin-block: auto; }
+}
+
+.request-returned {font-size:14px;padding:12px var(--sheet-pad);background:#eef5fb;color:#173e66}
+.request-returned:focus,.records-aging .provider-request:focus {outline:3px solid #235b8f;outline-offset:-3px}

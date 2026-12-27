@@ -8,6 +8,7 @@ import { latestInboundSinceAttempt } from '@/lib/communication-entry';
 import { useMissionControl } from '@/lib/store';
 import { dayGap, localDay } from '@/lib/calendar-day';
 import { FileCheck, type CheckView } from './file-check';
+import { useRestoreReview } from './review-position';
 import { checkFiles } from '@/lib/file-check';
 import type { Contact, EventItem, Matter } from '@/lib/types';
 import { buildBrief, clientCallList, nextWeekdayAfter, type CallView, reminders, touchLabels, type BriefRow, type Reminder, type TouchKind } from '@/lib/daily-brief';
@@ -269,7 +270,8 @@ export function DailyBrief({ today, open, onTask, flags, dueToday, checkView, se
   const [notice, setNotice] = useState('');
   const rows = useMemo(() => buildBrief(matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,{contacts,waitingOn}),
     [matters,milestones,activity,tasks,today,thresholds.demandWithoutOfferDays,events,contacts,waitingOn]);
-  const files = useMemo(()=>checkFiles(rows,tasks,milestones,today),[rows,tasks,milestones,today]);
+  const files = useMemo(()=>checkFiles(rows,tasks,milestones,today,activity),[rows,tasks,milestones,today,activity]);
+  useRestoreReview(checkView,setCheckView,files,today);
   const callLists = useMemo(() => ({
     now: clientCallList(rows, 'now', today),
     retry: clientCallList(rows, 'retry', today),

@@ -1,4 +1,6 @@
 import { readPages } from './read-pages';
+import { sameWaitingFields, type WaitingFields } from './request-age';
+import { localDay } from './calendar-day';
 import { createVerified, isRecordId, matchingRow, parseMoneyAmount } from './create-verified';
 import { intakeEntry, intakeReceipt, type MatterIntake } from './intake-receipt';
 import { supabase } from '@/lib/supabase';
@@ -6,9 +8,32 @@ import { StaleTask, taskColumns, taskKey, taskPlanPatch, verifiedTaskRows } from
 import { isOpenMatter } from './open-matter';
 import { ActivityItem, Contact, EventItem, Matter, MatterMilestone, MoneyItem, Task, WaitingItem } from '@/lib/types';
 
-function currency(value: number | null) {
+// Leave missing display fields empty for the review controls. The database's
+// defaults for new files do not establish the facts on an older file.
+function textField(value: unknown) {
+  return typeof value === 'string' ? value : '';
+}
+
+const wholeUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 0 });
+const fractionalUSD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function currency(value: unknown) {
+  // Intl alone coerces blank strings to zero and rounds excess decimals.
+  // Reuse the input rules so incomplete rows stay out of recorded totals.
   if (value == null) return '';
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(value)?0:2, maximumFractionDigits: 2 }).format(value);
+  if (typeof value !== 'string' && typeof value !== 'number') return 'Check value';
+  const amount = parseMoneyAmount(String(value));
+  if (amount === null) return '';
+  if (amount === undefined) return 'Check value';
+  return (Number.isInteger(amount) ? wholeUSD : fractionalUSD).format(amount);
+}
+
+function eventTime(value?: string) {
+  if (!value) return '';
+  if (!localDay(value)) return 'Check date';
+  if (value.length === 10) return new Date(value + 'T12:00:00Z').toLocaleDateString([], { timeZone: 'UTC' });
+  const instant = value.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
+  return new Date(instant).toLocaleString([], { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 function numericCurrency(value?: string) {
@@ -34,23 +59,23 @@ export async function fetchMatters(): Promise<Matter[]> {
       .order('created_at', { ascending: false }).order('id').range(start, end), note => note.id);
     (notesData ?? []).forEach((note) => {
       const bucket = notesMap.get(note.matter_id) ?? [];
-      bucket.push({ id: note.id, matterId: note.matter_id, body: note.body, createdAt: note.created_at ?? undefined });
+      bucket.push({ id: note.id, matterId: note.matter_id, body: textField(note.body), createdAt: note.created_at ?? undefined });
       notesMap.set(note.matter_id, bucket);
     });
   }
   return data.map((row) => ({
     id: row.id,
-    title: row.title,
-    client: row.client_name,
+    title: textField(row.title),
+    client: textField(row.client_name),
     claimNumber: row.claim_number ?? undefined,
     adjusterName: row.adjuster_name ?? undefined,
     adjusterPhone: row.adjuster_phone ?? undefined,
-    stage: row.stage,
-    priority: row.priority,
-    status: row.status,
-    owner: row.owner,
-    lastActivity: row.last_activity,
-    nextAction: row.next_action,
+    stage: row.stage ?? '',
+    priority: row.priority ?? '',
+    status: textField(row.status),
+    owner: textField(row.owner),
+    lastActivity: textField(row.last_activity),
+    nextAction: textField(row.next_action),
     blocker: row.blocker ?? undefined,
     value: currency(row.projected_value),
     incidentDate: row.incident_date ?? '',
@@ -68,19 +93,28 @@ export async function fetchMatters(): Promise<Matter[]> {
 export async function fetchContacts(): Promise<Contact[]> {
   const data = await readPages((start, end) => supabase.from('contacts').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id ?? undefined, name: row.name, role: row.role, phone: row.phone ?? undefined, email: row.email ?? undefined }));
+  return data.map((row) => ({
+    id: row.id, matterId: row.matter_id ?? undefined, name: textField(row.name),
+    role: row.role ?? '', phone: row.phone ?? undefined, email: row.email ?? undefined,
+  }));
 }
 
 export async function fetchTasks(): Promise<Task[]> {
   const data = await readPages((start, end) => supabase.from('tasks').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, title: row.title, owner: row.owner === null ? '' : row.owner, due: row.due_at ?? 'No due date', priority: row.priority, status: row.status }));
+  return data.map((row) => ({
+    id: row.id, matterId: row.matter_id, title: textField(row.title), owner: textField(row.owner),
+    due: row.due_at ?? 'No due date', priority: row.priority ?? '', status: row.status ?? '',
+  }));
 }
 
 export async function fetchWaitingItems(): Promise<WaitingItem[]> {
   const data = await readPages((start, end) => supabase.from('waiting_items').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, subject: row.subject, waitingOn: row.waiting_on, age: row.age_label ?? '', next: row.next_step ?? '' }));
+  return data.map((row) => ({
+    id: row.id, matterId: row.matter_id, subject: textField(row.subject),
+    waitingOn: textField(row.waiting_on), age: textField(row.age_label), next: textField(row.next_step),
+  }));
 }
 
 export async function fetchEvents(): Promise<EventItem[]> {
@@ -89,23 +123,29 @@ export async function fetchEvents(): Promise<EventItem[]> {
   return (data ?? []).map((row) => ({
     id: row.id,
     matterId: row.matter_id ?? undefined,
-    time: row.starts_at ? new Date(row.starts_at).toLocaleString([], { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '',
+    time: eventTime(row.starts_at),
     startsAt: row.starts_at ?? undefined,
-    title: row.title,
-    type: row.kind,
+    title: textField(row.title),
+    type: textField(row.kind),
   }));
 }
 
 export async function fetchMoneyItems(): Promise<MoneyItem[]> {
   const data = await readPages((start, end) => supabase.from('money_items').select('*', { count: 'exact' })
     .order('updated_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, status: row.status, amount: currency(row.amount), next: row.next_step ?? '' }));
+  return data.map((row) => ({
+    id: row.id, matterId: row.matter_id, status: textField(row.status),
+    amount: currency(row.amount), next: textField(row.next_step),
+  }));
 }
 
 export async function fetchActivity(): Promise<ActivityItem[]> {
   const data = await readPages((start, end) => supabase.from('activity_log').select('*', { count: 'exact' })
     .order('created_at', { ascending: false }).order('id').range(start, end), row => row.id);
-  return (data ?? []).map((row) => ({ id: row.id, matterId: row.matter_id, createdAt: row.created_at, type: row.activity_type, summary: row.summary }));
+  return data.map((row) => ({
+    id: row.id, matterId: row.matter_id, createdAt: textField(row.created_at),
+    type: row.activity_type ?? '', summary: textField(row.summary),
+  }));
 }
 
 export async function updateMatterRecord(matterId: string, updates: Partial<Matter>) {
@@ -370,9 +410,9 @@ export async function fetchMatterMilestones(): Promise<MatterMilestone[]> {
     retainerSignedAt: row.retainer_signed_at ?? undefined,
     recordsFirstOrderedAt: row.records_first_ordered_at ?? undefined,
     recordsReceivedAt: row.records_received_at ?? undefined,
-    medicalRecordsComplete: row.medical_records_complete ?? false,
+    medicalRecordsComplete: typeof row.medical_records_complete === 'boolean' ? row.medical_records_complete : undefined,
     medicalRecordsCompleteAt: row.medical_records_complete_at ?? undefined,
-    medicalBillsComplete: row.medical_bills_complete ?? false,
+    medicalBillsComplete: typeof row.medical_bills_complete === 'boolean' ? row.medical_bills_complete : undefined,
     medicalBillsCompleteAt: row.medical_bills_complete_at ?? undefined,
     demandSentAt: row.demand_sent_at ?? undefined,
     firstOfferAt: row.first_offer_at ?? undefined,
@@ -451,11 +491,42 @@ export async function updateEventRecord(eventId: string, input: { title: string;
   await changeEntry('events', eventId, matterId, { title: input.title, kind: input.kind, starts_at: input.startsAt || null });
 }
 
-export async function updateWaitingItemRecord(waitingItemId: string, input: { subject: string; waitingOn: string; age?: string; next?: string }, matterId: string | undefined) {
-  if (!input.subject.trim() || typeof input.waitingOn !== 'string') throw new Error('Check the waiting item.');
-  await changeEntry('waiting_items', waitingItemId, matterId, {
-    subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null, next_step: input.next || null,
-  });
+// Keep free text out of filter URLs. Compare the exact draft baseline in
+// memory, then hold the row version through the conditional write. The
+// existing updated_at column has a default but no automatic update trigger.
+export async function updateWaitingItemRecord(before: WaitingItem, input: WaitingFields) {
+  const { id, matterId } = before;
+  if (!isRecordId(id) || !isRecordId(matterId) || !input.subject.trim() || typeof input.waitingOn !== 'string') {
+    throw new Error('Check the waiting item.');
+  }
+  const identity = { id, matter_id: matterId };
+  const columns = 'id,matter_id,subject,waiting_on,age_label,next_step,updated_at';
+  const read = () => supabase.from('waiting_items').select(columns).eq('id', id).eq('matter_id', matterId);
+  const { data, error } = await read();
+  const row = matchingRow(data, identity);
+  if (error || !row || typeof row.subject !== 'string' || typeof row.waiting_on !== 'string' ||
+      (row.age_label !== null && typeof row.age_label !== 'string') ||
+      (row.next_step !== null && typeof row.next_step !== 'string')) {
+    throw new Error('The waiting item could not be verified.');
+  }
+  const current = { subject: row.subject, waitingOn: row.waiting_on, age: row.age_label ?? '', next: row.next_step ?? '' };
+  if (sameWaitingFields(current, input)) return; // Explicit retry after a lost receipt.
+  if (!sameWaitingFields(current, before)) throw new Error('The waiting item changed.');
+  const version = row.updated_at;
+  if (version != null && (typeof version !== 'string' || !localDay(version) ||
+      !/[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:?\d{2})$/.test(version))) {
+    throw new Error('The waiting item version could not be verified.');
+  }
+  const updated = new Date(Math.max(Date.now(), version ? Date.parse(version) + 1 : 0)).toISOString();
+  const change = {
+    subject: input.subject, waiting_on: input.waitingOn, age_label: input.age || null,
+    next_step: input.next || null, updated_at: updated,
+  };
+  const request = supabase.from('waiting_items').update(change).eq('id', id).eq('matter_id', matterId);
+  const result = await (version == null ? request.is('updated_at', null) : request.eq('updated_at', version)).select(columns);
+  const expected = { ...identity, ...change };
+  confirmWrite(result, expected);
+  confirmWrite(await read(), expected);
 }
 
 export async function updateMoneyItemRecord(moneyItemId: string, input: { status: string; amount?: string; next?: string }, matterId: string | undefined) {

@@ -20,7 +20,25 @@ Garrick can open **Today → File check** before entering a large batch of updat
 4. **Dates** shows missing statutes, invalid recorded dates and entered dates through the next 14 days, including past dates. Check the official calendar for active obligations, independently of this filter. A task due date and a legal deadline are separate.
 5. **Refresh tasks** and check the assignment after handoff. If a task save is unconfirmed, inspect the original task using the recovery control. An unconfirmed change warrants verification before another edit.
 
-The check uses loaded data. Save unfinished work before reloading to pick up changes to other fields. Fix facts from source records. There is no bulk write or automatic case evaluation.
+### Work one file at a time
+
+For a first run, choose **Task gaps** and confirm the number of files on **Start review**. The original list stays in order while you fix entries, even when an edit clears a flag. Newly opened matters appear the next time you start a list.
+
+- Confirm the client and claim. Read the recorded stage and compare it with the milestones. A missing stage stays blank until you choose a supported value.
+- Use **History** to check the last completed conversation. The day you spoke may precede the day the entry was logged. Record the actual date only when you can establish it. An unsuccessful attempt leaves the last conversation unchanged.
+- Check the next task, its owner and due date together. Assign Doug administrative work such as confirming receipt of a bill. Garrick handles evaluation and judgment.
+- Use **Check saved data & next** after checking your sources. It compares the loaded file with current saved fields, conversation markers, recorded dates and open tasks. It cannot confirm the truth of a conversation, reconcile the official calendar or detect every simultaneous change. Check dates and overdue work separately even on a checked file.
+- Choose **Set aside** if you need another source. **Summary** shows the remaining files, including changed and unavailable entries. **Back to list** pauses your place. Use **Resume review** or **Return to review** after stepping away. A check canceled or interrupted by a failed read stays open.
+
+**Keep my place on reload** is optional. Wait for the saved confirmation before reloading. It stores opaque fingerprints, list position and progress in this browser tab through the current local day for up to 1,000 selected files. No raw names, claim numbers, matter IDs, search text or notes are written to the bookmark. On reload use **Return to review**. A changed file requires a fresh check. Closing the tab, signing out or clearing progress ends this recovery path. Save unfinished edits separately. **End review → Clear progress** leaves confirmed case edits intact.
+
+### Check a provider request
+
+In **Firm review → Records and bills by age → Provider requests**, choose an owner and age threshold or search by provider, client, claim or item. **Date unknown** includes missing or unusable request dates. Unmatched recipients appear separately under **Other recipients**, across all age groups.
+
+Use **Open request** and then **Edit** to enter the verified day it was sent. Leave it blank when unknown. A label such as “35 days” stays on file but cannot start a running clock. **Return to provider requests** brings back the search and filters. Correcting a date may move the request to a different group.
+
+Check the actual response and existing work before calling a provider. A waiting item can remain after receipt. A file-level completion mark cannot confirm receipt of one request. **Open task** shows same-file open work with the exact suggested title. Check other wording and identical subjects manually. **Add dated task** prepares the provider and item. Review the file, owner and due date before saving. A draft for another request must be cleared or finished separately.
 
 ## What the brief can tell you
 

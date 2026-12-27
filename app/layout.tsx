@@ -30,6 +30,7 @@ import './desk-search.css';
 import './firm-economics.css';
 import './task-plan.css';
 import './file-check.css';
+import './review-session.css';
 import type { Metadata } from 'next';
 import { ReactNode } from 'react';
 

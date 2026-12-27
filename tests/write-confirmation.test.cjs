@@ -80,11 +80,6 @@ const cases = [
     normalized: { lead_created_at: '2027-05-01T00:00:00Z', medical_records_complete_at: utc, trial_date: '2027-09-01 00:00:00+00' },
   },
   {
-    table: 'waiting_items', method: 'PATCH', filters, identity: scoped,
-    write: () => db.updateWaitingItemRecord(id, waiting, file),
-    body: { subject: waiting.subject, waiting_on: waiting.waitingOn, age_label: null, next_step: waiting.next },
-  },
-  {
     table: 'money_items', method: 'PATCH', filters, identity: scoped,
     write: () => db.updateMoneyItemRecord(id, money, file),
     body: { status: money.status, amount: 1250.5, next_step: null }, normalized: { amount: '1250.50' },
@@ -146,6 +141,98 @@ for (const spec of cases) {
   });
 }
 
+const originalWaiting = { id, matterId:file, ...waiting, age:'35 days' };
+const waitingSnapshot = { ...scoped, subject: waiting.subject, waiting_on: waiting.waitingOn,
+  age_label: originalWaiting.age, next_step: waiting.next, updated_at:timestamp };
+const revisedWaiting = { ...waiting, age:'Requested · 2027-05-07\n35 days' };
+const waitingChange = { subject: waiting.subject, waiting_on: waiting.waitingOn, age_label: revisedWaiting.age, next_step: waiting.next };
+const saveWaiting = () => db.updateWaitingItemRecord(originalWaiting, revisedWaiting);
+
+test('waiting edits preflight the original row, hold the version and verify receipt and readback', async () => {
+  let saved;
+  const calls = stub(call => {
+    if(call.method==='PATCH') saved = { ...scoped, ...call.body };
+    return { data:[saved || waitingSnapshot] };
+  });
+  await saveWaiting();
+  assert.deepEqual(calls.map(c=>c.method||'GET'),['GET','PATCH','GET']);
+  assert.deepEqual(calls[0].filters,filters);
+  assert.deepEqual(calls[2].filters,filters);
+  const patch = calls[1];
+  assert.deepEqual(patch.filters,[...filters,['updated_at','eq',timestamp]]);
+  assert.deepEqual(patch.body,{ ...waitingChange, updated_at:saved.updated_at });
+  assert(Date.parse(saved.updated_at)>Date.parse(timestamp));
+  for (const call of calls) {
+    assert.equal(call.table,'waiting_items');
+    assert.deepEqual(call.fields.sort(),Object.keys(saved).sort());
+  }
+  for(const step of [2,3]) {
+    const badReplies = [
+      { data:[] },{data:[null]},{data:null},{data:[saved,saved]},{data:[saved],error:{message:'Rejected'}},
+    ];
+    for(const field of Object.keys(saved)) {
+      const missing={ ...saved };
+      delete missing[field];
+      badReplies.push({data:[missing]},{data:[{...saved,[field]:field==='id'||field==='matter_id'?other:'incorrect'}]});
+    }
+    for(const response of badReplies) {
+      let row=waitingSnapshot;
+      const failures=stub((call,number)=>{
+        if(call.method==='PATCH') row={ ...scoped, ...call.body };
+        if(number===step && response.data?.length===1 && response.data[0]?.updated_at===saved.updated_at) {
+          response.data[0].updated_at=row.updated_at;
+        }
+        return number===step ? response : {data:[row]};
+      });
+      await assert.rejects(saveWaiting(),/could not be verified/);
+      assert.equal(failures.length,step,'No automatic replay of an uncertain write');
+    }
+  }
+});
+
+test('a changed or missing waiting item or malformed version stops before PATCH', async () => {
+  for(const patch of [{id:other},{matter_id:other},{subject:'Different'},{waiting_on:'Different'},
+    {age_label:'36 days'},{next_step:'Revised'},{age_label:undefined},{next_step:7},
+    {updated_at:'invalid'},{updated_at:'2027-02-29T01:00:00Z'}]) {
+    const calls=stub(()=>({data:[{...waitingSnapshot,...patch}]}));
+    await assert.rejects(saveWaiting());
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].method,undefined);
+  }
+  for(const reply of [{data:[]},{data:[waitingSnapshot,waitingSnapshot]},{data:null},{data:[waitingSnapshot],error:{}}]) {
+    const calls=stub(()=>reply);
+    await assert.rejects(saveWaiting());
+    assert.equal(calls.length,1);
+  }
+});
+
+test('a waiting edit with a lost receipt confirms the exact row on retry without replay', async () => {
+  let current=waitingSnapshot;
+  const calls=stub(call=>{
+    if(call.method==='PATCH') {
+      current={...scoped,...call.body};
+      return {data:[]};
+    }
+    return {data:[current]};
+  });
+  await assert.rejects(saveWaiting());
+  await saveWaiting();
+  assert.deepEqual(calls.map(c=>c.method||'GET'),['GET','PATCH','GET']);
+  assert.equal(current.age_label,revisedWaiting.age);
+});
+
+test('a waiting item with empty optional values retains nulls and checks the version predicate', async () => {
+  let row={...waitingSnapshot,age_label:null,next_step:null,updated_at:null};
+  const calls=stub(call=>{
+    if(call.method==='PATCH') Object.assign(row,call.body);
+    return {data:[row]};
+  });
+  await db.updateWaitingItemRecord({...originalWaiting,age:'',next:''},{...waiting,subject:'Verify',next:''});
+  assert.deepEqual(calls[1].filters,[...filters,['updated_at','is',null]]);
+  assert.equal(row.age_label,null);
+  assert.equal(row.next_step,null);
+});
+
 test('missing or conflicting identities and empty patches stop before writing', async () => {
   const calls = stub(() => ({ data: [] }));
   for (const write of [
@@ -157,7 +244,7 @@ test('missing or conflicting identities and empty patches stop before writing', 
     () => db.deleteEventRecord('', file), () => db.deleteEventRecord(id, ''),
     () => db.updateEventRecord(id, event, null), () => db.deleteMatterNoteRecord(id, undefined),
     () => db.deleteMoneyItemRecord(id, undefined), () => db.updateMoneyItemRecord(id, money, undefined),
-    () => db.deleteWaitingItemRecord(id, undefined), () => db.updateWaitingItemRecord(id, waiting, undefined),
+    () => db.deleteWaitingItemRecord(id, undefined), () => db.updateWaitingItemRecord({ ...waiting, id, matterId: undefined }, waiting),
   ]) await assert.rejects(write());
   assert.equal(calls.length, 0);
 });

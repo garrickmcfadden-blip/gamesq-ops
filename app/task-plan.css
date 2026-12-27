@@ -42,3 +42,5 @@
   .task-plan-dialog button { padding-inline:10px; }
 }
 @media print { .task-plan-dialog,.workspace-shell button.task-plan-open { display:none; } }
+
+.task-plan-status {color:#8a3618;font-size:14px;line-height:1.45;font-weight:550}
