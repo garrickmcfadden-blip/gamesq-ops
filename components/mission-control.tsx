@@ -1,5 +1,8 @@
 'use client';
 
+import { RecordsAging } from '@/components/records-aging';
+import { CaseHandoff } from '@/components/case-handoff';
+import { DraftShelf, NoteEditor, useNoteDrafts } from '@/components/note-drafts';
 import { taskCreationDue } from '@/lib/task-saves';
 import { MatterDirectory } from '@/components/matter-directory';
 import { MatterHeading } from '@/components/matter-heading';
@@ -144,7 +147,7 @@ function editEventFormValue(item: { title: string; type: string; startsAt?: stri
 export function MissionControl() {
   const today = useLocalDay();
   const attorney = useAttorneyView();
-  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createMatterNote, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState } = useMissionControl();
+  const { matters, contacts, tasks, waitingOn, events, money, activity, milestones, thresholds, setThresholds, selectedMatterId, setSelectedMatterId, updateMatter, updateMatterMilestone, updateTaskStatus, createTask, createMatter, createContact, createWaitingItem, createActivity, createMoneyItem, createEvent, deleteTask, deleteEvent, deleteWaitingItem, deleteMoneyItem, deleteMatterNote, updateEvent, updateWaitingItem, updateMoneyItem, saveStatus, taskSaves, recoverTaskSave, touchState } = useMissionControl();
 
   const [activeView, setActiveView] = useState<View>('queue');
   const [section,setSection] = useState<Section>('Overview');
@@ -176,7 +179,7 @@ export function MissionControl() {
   const [waitingForm, setWaitingForm] = useState({ subject: '', waitingOn: '', age: '', next: '' });
   const [activityForm, setActivityForm] = useState({ type: 'note' as ActivityItem['type'], summary: '' });
   const [moneyForm, setMoneyForm] = useState({ status: '', amount: '', next: '' });
-  const [noteBody, setNoteBody] = useState('');
+  const drafts = useNoteDrafts();
   const [eventForm, setEventForm] = useState({ title: '', kind: 'Event', date: '', time: '' });
   const [savingEvent,setSavingEvent]=useState(false);
   const [eventIssue,setEventIssue]=useState('');
@@ -372,7 +375,7 @@ export function MissionControl() {
     const change=()=>{
       if(matterId!==selectedMatter?.id) {
         setNewTaskTitle('');setNewTaskTime('');setNewTaskDue('');setNewTaskOwner('Garrick');
-        setNoteBody('');setContactForm({name:'',role:'client',phone:'',email:''});
+        setContactForm({name:'',role:'client',phone:'',email:''});
         setActivityForm({type:'note',summary:''});setEventIssue('');setEditingEventId(null);setEventForm({title:'',kind:'Event',date:'',time:''});
         setEditingMoneyId(null);setMoneyForm({status:'',amount:'',next:''});
         setEditingWaitingId(null);setWaitingForm({subject:'',waitingOn:'',age:'',next:''});
@@ -381,10 +384,10 @@ export function MissionControl() {
       setSelectedMatterId(matterId);setActiveView('mission');
       if (!taskId && !focus) requestAnimationFrame(()=>window.scrollTo(0,0));
     };
-    const draft=noteBody||newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
+    const draft=newTaskTitle||newTaskDue||newTaskTime||activityForm.summary||eventForm.title||eventForm.date||eventForm.time||editingEventId||
       editingMoneyId||editingWaitingId||contactForm.name||contactForm.phone||contactForm.email||Object.values(moneyForm).some(Boolean)||Object.values(waitingForm).some(Boolean);
     if(draft && matterId!==selectedMatter?.id) {
-      setConfirmAction({title:'Switch matters?',confirmLabel:'Discard draft and switch',message:'This will discard unsaved forms for '+selectedMatter?.client+'. Cancel to finish them in Case file.',action:change});
+      setConfirmAction({title:'Switch matters?',confirmLabel:'Discard draft and switch',message:'This will discard unsaved forms for '+selectedMatter?.client+'. Unfinished matter notes will stay in this tab.',action:change});
     }else change();
   }
 
@@ -484,7 +487,9 @@ export function MissionControl() {
           </button>)}
         </nav>
         <div className="workspace-sidebar-footer"><span>GAMESQ, PLC</span><p>Good People Hire Lawyers.<br/>Be Fair to Yourself.</p></div>
-        <div className="workspace-account"><span>{attorney?'Garrick':'Doug'}</span><button onClick={signOut}>Sign out</button></div>
+        <div className="workspace-account"><span>{attorney?'Garrick':'Doug'}</span><button onClick={()=>drafts.hasDrafts
+          ? setConfirmAction({title:'Leave unfinished notes?',message:'Signing out will clear all drafts in this tab. Cancel to finish them first.',confirmLabel:'Sign out and clear drafts',action:signOut})
+          : void signOut()}>Sign out</button></div>
       </aside>
       <dialog className="desk-dialog desk-capture" ref={capture} aria-label="New task">
         <header><h2>New task</h2><button type="button" aria-label="Close task" onClick={()=>capture.current?.close()}><Icon name="close"/></button></header>
@@ -514,6 +519,8 @@ export function MissionControl() {
             </div>
           </div>
         </header>
+        <DraftShelf drafts={drafts} matters={matters} editing={activeView==='mission'&&section==='History'?selectedMatter?.id:undefined}
+          open={id=>selectMatter(id,'History',undefined,'matter-note-editor')}/>
         {captureNotice&&<p role="status" className="desk-success">{captureNotice}<button aria-label="Dismiss" onClick={()=>setCaptureNotice('')}><Icon name="close"/></button></p>}
         <SaveStatusBanner status={saveStatus} />
         {!taskSaves.ready || taskSaves.busy || taskSaves.recovery.length > 0 || taskSaves.error ? (
@@ -686,6 +693,10 @@ export function MissionControl() {
                 {section==='Overview' && <>
                   <ClientContactSummary contacts={selectedContacts} onAdd={()=>{setSection('Details');requestAnimationFrame(()=>document.querySelector<HTMLInputElement>('#matter-add-contact input')?.focus());}} />
 
+                  <CaseHandoff key={selectedMatter.id} matter={selectedMatter} today={today} onFollowUp={openCapture}
+                    onTask={taskId=>selectMatter(selectedMatter.id,'Tasks',taskId)}
+                    onHistory={()=>selectMatter(selectedMatter.id,'History')}
+                    onRecords={()=>selectMatter(selectedMatter.id,'Dates & records',undefined,'care-records')}/>
                   {attorney&&<CareReview key={selectedMatter.id} matter={selectedMatter} today={today}/>}
                   <div className="workspace-case-snapshot mt-4">
                     <div className="rounded-xl border border-gam-blue/10 bg-white/75 p-3"><div className="text-[11px] uppercase tracking-[0.2em] text-gam-blue/45">Claim Number</div><div className="mt-2 text-sm font-semibold text-gam-blue">{selectedMatter.claimNumber || '—'}</div></div>
@@ -787,7 +798,9 @@ export function MissionControl() {
                 </button>
               </div>
 
-                    <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4"><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Add Matter Note</h4><textarea value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Matter note" className="mt-3 min-h-24 w-full rounded-xl border border-gam-blue/10 bg-white/70 px-3 py-2 text-sm text-gam-blue outline-none" aria-label="Matter note" /><button onClick={() => { if (selectedMatter && noteBody.trim()) { createMatterNote({ matterId: selectedMatter.id, body: noteBody.trim() }); setNoteBody(''); }}} className="mt-3 rounded-xl bg-gam-orange px-4 py-2 text-sm font-semibold text-white">Add Note</button></div>
+                  <NoteEditor key={selectedMatter.id} matter={selectedMatter} drafts={drafts} confirmDiscard={action=>setConfirmAction({
+                    title:'Discard this draft?',message:'This removes the unfinished note for '+selectedMatter.client+' from this tab. Saved notes will stay in the file.',
+                    confirmLabel:'Discard draft',action})}/>
 
                     <div><h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Notes</h4><div className="mt-3 space-y-3">{selectedMatter.notes.map((note) => <div key={note.id} className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4 text-sm text-gam-blue/80"><div className="flex items-start justify-between gap-3"><div>{note.body}</div><button onClick={() => { askConfirm('Delete note?', 'This note will be permanently removed from the selected matter.', () => void deleteMatterNote(note.id)); }} className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs uppercase tracking-[0.18em] text-red-200">Delete</button></div></div>)}</div></div>
 
@@ -796,7 +809,7 @@ export function MissionControl() {
                 <div className="rounded-2xl border border-gam-blue/10 bg-white/70 p-4">
                   <h4 className="text-xs uppercase tracking-[0.22em] text-gam-blue/45">Matter Milestones</h4>
 
-                  <details className="workspace-section" open={selectedMatter.stage!=='Litigation'&&selectedMatter.stage!=='Resolution'}><summary>Intake, care & demand</summary>
+                  <details className="workspace-section" open={selectedMatter.stage!=='Litigation'&&selectedMatter.stage!=='Resolution'}><summary>Intake, care &amp; demand</summary>
                   <div className="workspace-workflow-fields mt-3">
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Lead Created</div><input type="date" value={selectedMilestone?.leadCreatedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { leadCreatedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Letter of Rep Sent</div><input type="date" value={selectedMilestone?.letterOfRepSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { letterOfRepSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
@@ -806,7 +819,7 @@ export function MissionControl() {
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">90-Day Adjuster Notice</div><input type="date" value={selectedMilestone?.adjusterNotice90DayAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { adjusterNotice90DayAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Retainer Sent</div><input type="date" value={selectedMilestone?.retainerSentAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { retainerSentAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Retainer Signed</div><input type="date" value={selectedMilestone?.retainerSignedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { retainerSignedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
-                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Records Ordered</div><input type="date" value={selectedMilestone?.recordsFirstOrderedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { recordsFirstOrderedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
+                    <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Records Ordered</div><input id="care-records" type="date" value={selectedMilestone?.recordsFirstOrderedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { recordsFirstOrderedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl bg-white/70 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/45">Records Received</div><input type="date" value={selectedMilestone?.recordsReceivedAt?.slice(0, 10) ?? ''} onChange={(e) => updateMatterMilestone(selectedMatter.id, { recordsReceivedAt: e.target.value || undefined })} className="mt-2 w-full border-0 bg-transparent text-sm text-gam-blue outline-none" /></label>
                     <label className="rounded-xl border border-gam-orange/20 bg-gam-orange/5 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">All Medical Records Received</div><div className="mt-3 flex items-center gap-3"><input type="checkbox" checked={selectedMilestone?.medicalRecordsComplete ?? false} onChange={(e) => updateMatterMilestone(selectedMatter.id, { medicalRecordsComplete: e.target.checked, medicalRecordsCompleteAt: e.target.checked ? new Date().toISOString() : '' })} className="h-5 w-5 accent-gam-orange" /><span className="text-sm font-semibold text-gam-blue">{selectedMilestone?.medicalRecordsComplete ? 'Complete' : 'Not yet confirmed'}</span></div><p className="mt-2 text-xs text-gam-blue/55">{selectedMilestone?.medicalRecordsCompleteAt ? `Confirmed ${formatDateDisplay(selectedMilestone.medicalRecordsCompleteAt)}` : 'Confirm only after the complete chart is in hand.'}</p></label>
                     <label className="rounded-xl border border-gam-orange/20 bg-gam-orange/5 p-3"><div className="text-xs uppercase tracking-[0.18em] text-gam-blue/55">All Medical Bills Received</div><div className="mt-3 flex items-center gap-3"><input type="checkbox" checked={selectedMilestone?.medicalBillsComplete ?? false} onChange={(e) => updateMatterMilestone(selectedMatter.id, { medicalBillsComplete: e.target.checked, medicalBillsCompleteAt: e.target.checked ? new Date().toISOString() : '' })} className="h-5 w-5 accent-gam-orange" /><span className="text-sm font-semibold text-gam-blue">{selectedMilestone?.medicalBillsComplete ? 'Complete' : 'Not yet confirmed'}</span></div><p className="mt-2 text-xs text-gam-blue/55">{selectedMilestone?.medicalBillsCompleteAt ? `Confirmed ${formatDateDisplay(selectedMilestone.medicalBillsCompleteAt)}` : 'Confirm only after all bills are in hand.'}</p></label>
@@ -993,6 +1006,7 @@ export function MissionControl() {
   {drilldown.map((row,i)=><button key={row.id+i} onClick={()=>selectMatter(row.id)}><b>{row.name} · {row.owner}</b><span>{row.action}</span><strong>{row.age}</strong></button>)}
   {drilldown.length===0&&<p>No matching entries on open matters.</p>}</div></Card>}
 {attorney && <Readiness today={today} open={selectMatter} onTask={id=>openCapture(id)}/>}
+{attorney && <RecordsAging today={today} open={id=>selectMatter(id,'Dates & records',undefined,'care-records')} onTask={id=>openCapture(id)}/>}
 <Card title="Payment follow-up" subtitle="Recorded line items across unarchived matters. These are not cash receipts.">
 <div className="desk-payments">{money.filter(item=>queueIds.has(item.matterId)).map(item=>
   <button key={item.id} onClick={()=>selectMatter(item.matterId)}><b>{matters.find(m=>m.id===item.matterId)?.client}</b><span>{item.status} · {item.next||'Check status'}</span><strong>{item.amount || 'Not recorded'}</strong></button>)}

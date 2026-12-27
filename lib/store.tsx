@@ -50,7 +50,7 @@ interface MissionControlContextValue {
   createWaitingItem: (input: { matterId: string; subject: string; waitingOn: string; age?: string; next?: string }) => Promise<void>;
   createActivity: (input: { matterId: string; type: ActivityItem['type']; summary: string }) => Promise<boolean>;
   createMoneyItem: (input: { matterId: string; status: string; amount?: string; next?: string }) => Promise<void>;
-  createMatterNote: (input: { matterId: string; body: string }) => Promise<void>;
+  createMatterNote: (input: { id: string; matterId: string; body: string }) => Promise<boolean>;
   createEvent: (input: { matterId?: string; title: string; kind: string; startsAt?: string }) => Promise<boolean>;
   deleteTask: (taskId: string) => Promise<void>;
   deleteEvent: (eventId: string) => Promise<void>;
@@ -342,16 +342,17 @@ export function MissionControlProvider({ children }: { children: React.ReactNode
       } catch { void reloadAfterFailure(); pulseStatus({type:'error',message:'Money entry unconfirmed. Check the matter.'}); }
     },
     createMatterNote: async (input) => {
-      const optimisticNote = { id: `note-${crypto.randomUUID()}`, matterId: input.matterId, body: input.body, createdAt: new Date().toISOString() };
-      setMatters((current) => current.map((matter) => matter.id === input.matterId ? { ...matter, notes: [optimisticNote, ...matter.notes] } : matter));
-      pulseStatus({ type: 'saving', message: 'Saving note…' });
+      pulseStatus({ type:'saving', message:'Saving note…' });
       try {
-        const savedNote = await createMatterNoteRecord(input);
-        setMatters((current) => current.map((matter) => matter.id === input.matterId ? { ...matter, notes: matter.notes.map((note) => note.id === optimisticNote.id ? savedNote : note) } : matter));
-        pulseStatus({ type: 'success', message: 'Note saved.' });
+        const note = await createMatterNoteRecord(input);
+        setMatters(current => current.map(matter => matter.id === input.matterId
+          ? {...matter,notes:[note,...matter.notes.filter(n=>n.id!==note.id)]}
+          : matter));
+        pulseStatus({ type:'success',message:'Note saved.' });
+        return true;
       } catch {
-        setMatters((current) => current.map((matter) => matter.id === input.matterId ? { ...matter, notes: matter.notes.filter((note) => note.id !== optimisticNote.id) } : matter));
-        pulseStatus({ type: 'error', message: 'Note failed to save.' });
+        pulseStatus({ type:'error',message:'Save unconfirmed. The note is still in your drafts.' });
+        return false;
       }
     },
     createEvent: async (input) => {

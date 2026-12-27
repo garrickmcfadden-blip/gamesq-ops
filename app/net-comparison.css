@@ -1,53 +1,262 @@
 .net-comparison {
+  --net-ink: #101b3c;
+  --net-blue: #174873;
+  --net-muted: #52657d;
+  --net-rule: #dce4ee;
+  --net-pad: clamp(16px, 2vw, 26px);
   container: net / inline-size;
   grid-column: 1 / -1;
-  padding: clamp(14px, 2vw, 24px);
-  border: 1px solid #dbe2ed;
-  border-radius: 12px;
-  background: #fff;
-  color: #101b3c;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
   min-width: 0;
+  padding: var(--net-pad);
+  color: var(--net-ink);
+  background: white;
+  border: 1px solid var(--net-rule);
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.net-comparison header { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.net-comparison h3 { font-size: 18px; font-weight: 660; letter-spacing: -.02em; }
-.net-comparison header button { color: #274975; min-height: 44px; padding: 0 8px; font-weight: 570; font-size: 13px; border-radius: 6px; }
-.net-comparison header button:hover { background: #edf2f9; }
-.net-comparison > p { color: #51617b; font-size: 13px; max-width: 75ch; margin: 4px 0 12px; }
+.net-comparison :is(header, .net-editor-heading, .net-editor-actions, .net-tools) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.net-comparison .net-eyebrow {
+  color: #963c17;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-weight: 690;
+  letter-spacing: .11em;
+}
+.workspace-shell .net-comparison h3 {
+  font-size: 21px;
+  line-height: 1.25;
+  font-weight: 680;
+  letter-spacing: -.03em;
+  margin-top: 3px;
+}
+.net-comparison .net-help, .net-editor p, .net-comparison small {
+  color: var(--net-muted);
+  font-size: 13px;
+  font-weight: 420;
+}
+.net-comparison .net-help { margin: 8px 0 12px; }
+.net-comparison small { display: block; margin-top: 3px; }
+.workspace-shell .net-comparison button {
+  min-height: 40px;
+  font-weight: 590;
+  font-size: 13px;
+  color: var(--net-blue);
+  padding-inline: 9px;
+}
+.workspace-shell .net-comparison button:hover { background: #eef3fa; }
+.workspace-shell .net-comparison button.net-print,
+.workspace-shell .net-comparison .net-editor-actions button:last-child {
+  color: white;
+  background: #14254d;
+  padding-inline: 15px;
+}
+.workspace-shell .net-comparison button.net-print:hover,
+.workspace-shell .net-comparison .net-editor-actions button:last-child:hover { background: #243e71; }
 .net-comparison .net-pair {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
+  grid-template-columns: minmax(0, 1.08fr) repeat(2, minmax(0, 1fr));
+  gap: 6px clamp(12px, 2cqi, 22px);
   padding: 5px 0;
   align-items: center;
   text-align: right;
 }
-.net-pair > span { text-align: left; font-weight: 570; }
-.net-comparison .net-head { color: #425575; font-size: 13px; }
-.net-comparison .net-pair input {
-  min-width: 0;
-  width: 100%;
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid #bfccdc;
-  border-radius: 7px;
-  font-size: 16px;
-  text-align: right;
-  color: inherit;
-  background: white;
+.net-pair > * { min-width: 0; }
+.net-pair > span { text-align: left; font-weight: 590; }
+.net-comparison .net-head {
+  margin-bottom: 8px;
+  color: #334d73;
+  padding-block: 3px;
+  border-block: 1px solid var(--net-rule);
+  font-size: 13px;
 }
-.net-comparison :is(button, input):focus-visible { outline: solid 2px #195db8; outline-offset: 2px; }
-.net-comparison .net-pair input[aria-invalid="true"] { border-color: #ae271a; background: #fff7f5; }
-.net-comparison .net-error { color: #a62918; }
-.net-comparison .net-totals { margin-top: 10px; padding: 14px 0; border-top: 1px solid #dce4ed; }
-.net-comparison .net-totals strong { font-size: 16px; }
-.net-comparison .net-difference { padding: 12px 14px; background: #edf3fb; color: #1d3961; border-radius: 8px; font-weight: 580; }
-@container net (max-width: 540px) {
-  .net-comparison .net-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; font-size: 13px; }
-  .net-pair > span { grid-column: 1 / -1; }
+.workspace-shell .net-comparison .net-head button {
+  margin-left: -9px;
+  justify-self: start;
+  text-align: left;
+}
+.net-head strong { font-weight: 640; }
+.net-comparison .net-input { display: block; position: relative; min-width: 0; }
+.net-input > span {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #5f7087;
+  font-size: 14px;
+  pointer-events: none;
+}
+.workspace-shell .net-comparison :is(input[type=text], select) {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0;
+  background-color: white;
+  color: var(--net-ink);
+  border-radius: 7px;
+  border: 1px solid #bbc9db;
+  padding: 7px 11px;
+  font-size: 15px;
+  font-weight: 460;
+}
+.workspace-shell .net-comparison .net-input input[type=text] {
+  text-align: end;
+  padding-left: 30px;
+  font-size: 16px;
+}
+.workspace-shell .net-comparison .net-input input[aria-invalid=true] { border-color: #aa381e; background: #fff5f2; }
+.workspace-shell .net-comparison .net-input input:disabled { background: #eef2f7; }
+.net-comparison .net-deduction { align-items: start; }
+.net-deduction > span { padding-block: 9px; }
+.workspace-shell .net-comparison button.net-itemize {
+  min-height: 32px;
+  margin-right: -7px;
+  font-size: 13px;
+}
+.net-comparison .net-subtotal {
+  border-bottom: 1px dashed #a2b4cc;
+  font-weight: 660;
+  min-height: 42px;
+  padding: 10px 0;
+  font-size: 16px;
+}
+.net-comparison .net-error, .workspace-shell .net-comparison button.net-remove { color: #9c2d19; }
+.net-comparison > .net-error {
+  margin-top: 12px;
+  background: #fff4ed;
+  padding: 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.net-comparison .net-editor {
+  min-width: 0;
+  padding: 8px 16px 12px;
+  border: 1px solid var(--net-rule);
+  border-radius: 10px;
+  background: #f5f8fc;
+  margin: 2px 0 14px;
+}
+.net-editor-heading > strong { font-weight: 650; }
+.net-line {
+  display: grid;
+  align-items: end;
+  min-width: 0;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  padding-block: 12px;
+}
+.net-line.net-lien { grid-template-columns: minmax(140px, 1.5fr) repeat(3, minmax(0, 1fr)) auto; }
+.net-line + .net-line { border-top: 1px solid var(--net-rule); }
+.net-line label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  color: #435976;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 560;
+}
+.net-comparison .net-balances {
+  margin: 16px calc(-1 * var(--net-pad)) calc(-1 * var(--net-pad));
+  padding: 15px var(--net-pad);
+  background: #111e43;
+  color: white;
+  border-radius: 0 0 11px 11px;
+  font-size: 13px;
+}
+.net-balances .net-head { color: #d2dff3; border: none; margin: 0 0 5px; }
+.net-balances small { color: #c3d2ea; font-size: 12px; }
+.net-balances .net-totals {
+  border-top: 1px solid #ffffff30;
+  padding: 12px 0;
+  font-size: 15px;
+}
+.net-totals strong { font-size: clamp(17px, 2.5cqi, 24px); font-weight: 640; letter-spacing: -.02em; }
+.net-balances .net-possible, .net-possible strong { color: #d1dff1; font-size: 14px; }
+.net-totals .net-shortfall { color: #ffc3ac; }
+.net-explanation { color: #dae6f9; margin: 3px 0 10px; line-height: 1.55; }
+.net-difference {
+  background: #24375b;
+  color: white;
+  padding: 10px 14px;
+  border-radius: 7px;
+  font-weight: 550;
+  margin-top: 4px;
+}
+@container net (max-width: 799px) {
+  .net-line.net-lien { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .net-lien .net-remove { grid-column: 1/-1; justify-self: end; }
+  .workspace-shell .net-comparison .net-editor :is(input[type=text], select, button) { font-size: 16px; min-height: 44px; }
+}
+@container net (max-width: 565px) {
+  .net-comparison .net-tools { flex: auto; flex-direction: row-reverse; }
+  .net-comparison .net-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 6px;
+    gap: 5px 8px;
+    font-size: 13px;
+  }
+  .net-pair > span, .net-head > button { grid-column: 1 / -1; }
+  .net-comparison .net-deduction > span { padding-block: 0; }
+  .net-comparison .net-head { padding-bottom: 9px; }
   .net-comparison .net-head > span { display: none; }
-  .net-comparison .net-pair input { padding-inline: 6px; }
+  .workspace-shell .net-comparison .net-input input[type=text] { padding-right: 7px; padding-left: 22px; }
+  .net-input > span { left: 7px; }
+  .workspace-shell .net-comparison button, .workspace-shell .net-comparison button.net-itemize,
+  .workspace-shell .net-comparison :is(input[type=text], select) { min-height: 44px; }
+  .workspace-shell .net-comparison select { font-size: 16px; padding-inline: 4px; }
+  .net-comparison .net-editor { padding: 9px; }
+  .net-comparison .net-editor button { font-size: 13px; }
+  .net-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .net-line .net-remove { grid-column: 1/-1; justify-self: end; }
+  .net-comparison .net-totals { padding-block: 11px; }
+  .net-totals strong { font-size: 16px; }
+  .net-totals small { display: inline; }
+  .net-totals small::before { content: ' · '; }
+  .net-possible strong { font-size: 14px; }
+}
+@container net (max-width: 315px) {
+  .net-line, .net-line.net-lien { grid-template-columns: minmax(0, 1fr); }
+  .net-comparison .net-head { font-size: 12px; }
   .net-comparison .net-totals strong { font-size: 14px; }
+}
+
+/* The print-only ledger is a sibling of the app root, outside all cards,
+   overlays and case headings. Standard browser print uses this scope too. */
+.net-worksheet { display: none; }
+@page net-draft { margin: 15mm; }
+@media print {
+  body.net-print-active { background: white !important; margin: 0; padding: 0; }
+  body.net-print-active > :not(.net-worksheet) { display: none !important; }
+  body.net-print-active > .net-worksheet {
+    display: block;
+    page: net-draft;
+    background: white;
+    color: #14213c;
+    font: 10pt/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .net-worksheet > p:first-child { text-transform: uppercase; font-weight: 700; letter-spacing: .1em; }
+  .net-worksheet h1 { font: 22pt/1.2 Georgia, serif; margin: 4pt 0 8pt; }
+  .net-worksheet h2 { font-size: 12pt; font-weight: 650; margin-top: 14pt; break-after: avoid; }
+  .net-worksheet p { margin-block: 5pt; }
+  .net-worksheet table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-block: 8pt; }
+  .net-worksheet thead { display: table-header-group; }
+  .net-worksheet tr { break-inside: avoid; }
+  .net-worksheet :is(th, td) { text-align: right; border-bottom: .5pt solid #b8c4d2; padding: 4pt 3pt; vertical-align: top; }
+  .net-worksheet th:first-child { text-align: left; width: 37%; }
+  .net-worksheet tbody th { font-weight: 450; }
+  .net-worksheet thead th { border-bottom: 1pt solid #14213c; }
+  .net-worksheet .net-ledger-total :is(th,td) { font-size: 11pt; font-weight: 700; border-bottom: 1pt solid #14213c; }
 }

@@ -253,13 +253,27 @@ export async function createMoneyItemRecord(input: { matterId: string; status: s
   return data.id as string;
 }
 
-export async function createMatterNoteRecord(input: { matterId: string; body: string }) {
-  const { data, error } = await supabase.from('matter_notes').insert({
-    matter_id: input.matterId,
-    body: input.body,
-  }).select('id, matter_id, body, created_at').single();
-  if (error) throw error;
-  return { id: data.id, matterId: data.matter_id, body: data.body, createdAt: data.created_at ?? undefined };
+export async function createMatterNoteRecord(input: { id: string; matterId: string; body: string }) {
+  const fields = 'id, matter_id, body, created_at';
+  function verify(data?: {id:string; matter_id:string; body:string; created_at?:string} | null) {
+    if (!data || data.id !== input.id || data.matter_id !== input.matterId || data.body !== input.body) {
+      throw new Error('Could not verify note.');
+    }
+    return { id:data.id, matterId:data.matter_id, body:data.body, createdAt:data.created_at ?? undefined };
+  }
+  // One primary key per draft. An interrupted insert can succeed before its response is lost.
+  try {
+    const { data, error } = await supabase.from('matter_notes').insert({
+      id:input.id, matter_id:input.matterId, body:input.body,
+    }).select(fields).single();
+    if (error) throw error;
+    return verify(data);
+  } catch {
+    const { data, error } = await supabase.from('matter_notes').select(fields)
+      .eq('id',input.id).eq('matter_id',input.matterId).single();
+    if (error) throw error;
+    return verify(data);
+  }
 }
 
 export async function createEventRecord(input: { matterId?: string; title: string; kind: string; startsAt?: string }) {

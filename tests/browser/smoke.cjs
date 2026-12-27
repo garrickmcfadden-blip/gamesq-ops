@@ -47,17 +47,22 @@ function fixture(){
 async function run(test,options={}){
  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,headless:true,args:['--disable-background-networking','--disable-sync','--disable-default-apps','--disable-extensions','--disable-component-update','--no-first-run','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
  try{
+
+  const db=options.db||fixture(),calls=[],errors=[],blocked=[];
+  const clock={now:options.now};
+  const start=async(role)=>{
   const ctx=await browser.newContext({serviceWorkers:'block',timezoneId:'America/Phoenix',viewport:{width:1440,height:1024},...options.context});
-  const page=await ctx.newPage(),db=options.db||fixture(),calls=[],errors=[],blocked=[];
+  const page=await ctx.newPage();
+  if(clock.now) await page.clock.setFixedTime(new Date(clock.now));
+  if(options.setup) await options.setup({page,ctx,role});
   page.setDefaultTimeout(6000);
   page.on('pageerror',e=>errors.push(e.message));
-  const role=options.role||'garrick';
   const user={id:uid(role==='doug'?902:901),email:role+'@gamesqlaw.com',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}};
-  if(role!=='anonymous')await page.addInitScript(({app,user})=>{
+  if(role!=='anonymous')await page.addInitScript(({app,user,ttl})=>{
     if(location.origin!==app||sessionStorage.getItem('mc-qa-init'))return;
     sessionStorage.setItem('mc-qa-init','1');
-    localStorage.setItem('sb-127-auth-token',JSON.stringify({user,access_token:'fictional-local-only',refresh_token:'fictional-local-only',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600}));
-  },{app,user});
+    localStorage.setItem('sb-127-auth-token',JSON.stringify({user,access_token:'fictional-local-only',refresh_token:'fictional-local-only',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+ttl,expires_in:ttl}));
+  },{app,user,ttl:options.now?60*86400:3600});
   await ctx.route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url()),method=req.method();
     if(u.origin===app && ['GET','HEAD'].includes(method))return route.continue();
@@ -82,12 +87,15 @@ async function run(test,options={}){
       rows=rows.slice(start,start+size);
       headers['content-range']=(rows.length?start+'-'+(start+rows.length-1):'*')+'/'+total;
     }
+    if(method==='POST' && !u.searchParams.get('on_conflict') && [].concat(payload).some(row=>row.id && db[table].some(r=>r.id===row.id))) {
+      return reply({code:'23505',message:'duplicate synthetic primary key'},409);
+    }
     if(method==='POST'){
       rows=[].concat(payload).map(rec=>{
        const key=u.searchParams.get('on_conflict');
        const old=key && db[table].find(r=>r[key]===rec[key]);
        if(old)return Object.assign(old,rec);
-       const next={id:randomUUID(),created_at:new Date().toISOString(),...rec};
+       const next={id:randomUUID(),created_at:clock.now||new Date().toISOString(),...rec};
        db[table].unshift(next);return next;
       });
     }else if(method==='PATCH'){rows.forEach(r=>Object.assign(r,payload))}
@@ -96,7 +104,21 @@ async function run(test,options={}){
     return reply(req.headers().accept?.includes('vnd.pgrst.object')?rows[0]:rows,method==='POST'?201:200);
   });
   await page.goto(app,{waitUntil:'networkidle'});
-  const api={page,ctx,db,calls,errors,blocked,assert,uid,date,stamp,app,backend};
+  return {page,ctx};
+  };
+  const role=options.role||'garrick';
+  const [primary,second]=await Promise.all([start(role),options.team?start(role==='doug'?'garrick':'doug'):undefined]);
+  const advance=async instant=>{
+    clock.now=new Date(instant).toISOString();
+    for(const session of [primary,second]) if(session) {
+      await session.page.clock.setFixedTime(new Date(instant));
+      await session.page.evaluate(()=>{
+        window.dispatchEvent(new Event('focus'));
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+  };
+  const api={...primary,db,calls,errors,blocked,assert,uid,date,stamp,app,backend,other:second?.page,advance};
   await test(api);
   assert.deepEqual(blocked,[],'Unmapped requests blocked');assert.deepEqual(errors,[],'Page exceptions');
   console.log('PASS synthetic browser checks ('+calls.length+' intercepted DB requests)');

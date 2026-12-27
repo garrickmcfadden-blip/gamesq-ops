@@ -1,0 +1,129 @@
+.case-handoff {
+  container: handoff / inline-size;
+  border: 1px solid var(--ws-line);
+  border-radius: 10px;
+  padding: 12px 16px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #465c77;
+  overflow-wrap: anywhere;
+}
+.case-handoff > header, .case-handoff > header > div, .handoff-row, .handoff-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.case-handoff > header > div { justify-content: flex-start; flex: 1 1 140px; min-width: 0; }
+.case-handoff > header { padding-bottom: 9px; border-bottom: 1px solid var(--ws-line); }
+.case-handoff h5, .case-handoff b { color: #15284b; font-weight: 630; }
+.case-handoff time { font-variant-numeric: tabular-nums; }
+.workspace-shell .case-handoff button {
+  color: #1c497f;
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+  line-height: 1.4;
+}
+.workspace-shell .case-handoff .handoff-add {
+  background: #14294e;
+  color: #fff;
+  padding: 7px 13px;
+}
+.workspace-shell .case-handoff .handoff-add:hover { background: #254775; }
+.handoff-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 8px 20px;
+  padding-top: 5px;
+}
+.handoff-row button, .handoff-citation b, .handoff-task b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #a1b7d2;
+}
+.handoff-row button:hover, .handoff-citation:hover b, .handoff-task:hover b {
+  color: #983417;
+  text-decoration-color: currentColor;
+}
+.handoff-log ol { padding-left: 13px; margin: 1px 0 0 3px; border-left: 1px solid #c6d4e5; }
+.handoff-log li { position: relative; }
+.handoff-log li::before {
+  content: '';
+  position: absolute;
+  left: -17px;
+  top: 12px;
+  border: 1px solid #6883a3;
+  background: white;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.handoff-log li:first-child::before { background: #274f82; border-color: #274f82; }
+.handoff-citation, .handoff-task {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 6px 4px;
+}
+.handoff-citation:hover, .handoff-task:hover { background: #f1f6fc; }
+.case-handoff .handoff-citation span:first-child, .handoff-task span {
+  color: #4e627d;
+  font-size: 12px;
+  font-weight: 450;
+}
+.case-handoff .handoff-citation b, .case-handoff .handoff-task b { color: #1c497f; }
+.handoff-citation span:last-child { color: #1a2b46; font-size: 14px; font-weight: 430; }
+.handoff-work { padding: 8px 0 2px 20px; border-left: 1px solid var(--ws-line); }
+.handoff-work > p, .handoff-work ul, .handoff-work li + li { margin-top: 4px; }
+.handoff-work .handoff-row, .handoff-requests { margin-top: 9px; border-top: 1px solid #dfe6ef; }
+.handoff-work dl > div { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px; }
+.handoff-work dl > div + div { margin-top: 3px; }
+.handoff-work dd { color: var(--ws-ink); }
+.handoff-requests { padding-top: 9px; }
+.handoff-requests span { display: block; }
+.handoff-dialog {
+  width: min(560px, calc(100vw - 28px));
+  max-height: 85dvh;
+  margin: auto;
+  padding: 0;
+  color: #425a78;
+  border: 1px solid #c5d2e4;
+  border-radius: 12px;
+  box-shadow: 0 22px 75px #07112944;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.handoff-dialog::backdrop { background: #0e163863; }
+.handoff-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.handoff-dialog header { padding: 12px 18px; border-bottom: 1px solid var(--ws-line); }
+.handoff-dialog header > div { flex: 1 1 136px; min-width: 0; }
+.handoff-dialog header button { border: 1px solid #c9d4e3; padding: 8px 12px; }
+.handoff-dialog header button:hover { background: #f1f6fc; }
+.handoff-body { overflow: auto; padding: 18px; overscroll-behavior: contain; }
+.handoff-body:focus-visible { outline-offset: -3px; }
+.handoff-body blockquote {
+  margin-top: 10px;
+  white-space: pre-wrap;
+  color: #14294e;
+  font-size: 16px;
+  line-height: 1.6;
+}
+@container handoff (max-width: 660px) {
+  .handoff-grid { grid-template-columns: minmax(0, 1fr); }
+  .handoff-work { border-left: 0; border-top: 1px solid var(--ws-line); padding-left: 0; }
+  .handoff-citation span:last-child {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .handoff-citation, .handoff-task, .handoff-row button { min-height: 44px; }
+}
+@media (max-width: 550px) {
+  .case-handoff { padding: 11px 12px; }
+  .handoff-dialog header, .handoff-body { padding: 12px; }
+}

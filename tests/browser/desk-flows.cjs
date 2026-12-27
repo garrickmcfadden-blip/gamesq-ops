@@ -105,6 +105,7 @@ async function desk({page:p,calls,db}){
   await hidden(task);
   const draft=lbl(p,'Matter note');
   await draft.fill('Unsaved practice note for Robin');
+  await lbl(p,'Summary').fill('A different activity still needs confirmation.');
   const confirm=dialog(p,'Switch matters?');
   await lookup('Kai Hart');
   await visible(confirm);

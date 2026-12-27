@@ -15,6 +15,8 @@ export function useMatterDestinationFocus(activeView: string) {
     if (activeView !== 'mission') return;
     const match = target.current && document.getElementById(target.current);
     if (match) {
+      const section = match.closest('details');
+      if (section) section.open = true;
       match.focus({preventScroll:true});
       match.scrollIntoView({block:'center'});
       return;
