@@ -567,7 +567,7 @@ export function MissionControl() {
               {activeView==='directory' && <button id="intake-toggle" aria-expanded={intake.shown} onClick={intake.toggle}>
                 {intake.shown?'Hide intake':intake.unconfirmed?'Check intake':intake.saving?'Saving intake…':intake.dirty?'Resume intake':'New matter'}
               </button>}
-              <button className={activeView==='directory' && intake.shown ? '' : 'desk-primary'} onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
+              <button className={activeView==='directory' && (intake.shown || (intake.saved && !intake.dirty)) ? '' : 'desk-primary'} onClick={()=>openCapture(activeView==='mission'?selectedMatter?.id:undefined)}><Icon name="add"/>New task</button>
             </div>
           </div>
         </header>

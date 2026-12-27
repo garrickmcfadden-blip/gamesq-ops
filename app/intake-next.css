@@ -33,8 +33,8 @@
   min-height: 44px;
 }
 .intake-finish button:hover { background: #edf3f8; }
-.intake-finish .intake-schedule { color: #fff; background: #163255; border-color: #163255; }
-.intake-finish .intake-schedule:hover { background: #254e7c; }
+.intake-finish .intake-schedule { color: #fff; background: #ae380e; border-color: #a0320c; }
+.intake-finish .intake-schedule:hover { background: #8d2e0b; }
 #directory-intake { min-width: 0; scroll-margin-top: 18px; }
 #directory-intake:focus-visible { outline: 2px solid #195895; outline-offset: 3px; }
 @media (max-width: 540px) {

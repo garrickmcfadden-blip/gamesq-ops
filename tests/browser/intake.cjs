@@ -40,6 +40,33 @@ async function inspect(viewport, role) {
     await submit.click();
     assert.equal(await field(form,'Client name').getAttribute('aria-invalid'),'true');
     assert(await field(form,'Client name').evaluate(el=>document.activeElement===el));
+    // The tab sequence must follow the visible order. Rotating the same
+    // device must preserve the fields and the draft, without a write.
+    const fields = [field(form,'Next action'),field(form,'Client phone')];
+    async function layout(width) {
+      const phone = width <= 660;
+      await p.waitForFunction(small=>{
+        const next = document.querySelector('.intake-nextAction input');
+        const tel = document.querySelector('.intake-clientPhone input');
+        return (next.getBoundingClientRect().y < tel.getBoundingClientRect().y) === small;
+      },phone);
+      await field(form,'Matter title').focus();
+      await p.keyboard.press('Tab');
+      assert(await fields[phone?0:1].evaluate(el=>el===document.activeElement));
+    }
+    await layout(viewport.width);
+    await fields[0].fill('Confirm tomorrow');
+    await fields[1].fill('602-555-0161');
+    const swapped = viewport.width===1440 ? views[1] : views[0];
+    await p.setViewportSize(swapped);
+    await layout(swapped.width);
+    await p.setViewportSize(viewport);
+    await layout(viewport.width);
+    assert.equal(await fields[0].inputValue(),'Confirm tomorrow');
+    assert.equal(await fields[1].inputValue(),'602-555-0161');
+    assert.equal(calls.filter(write).length,0);
+    await fields[0].fill('');
+    await fields[1].fill('');
     await field(form,'Client name').fill('Avery Lane');
     await field(form,'Matter title').fill(edited);
     await field(form,'Claim number').fill('AZ 1074Q');
@@ -51,7 +78,14 @@ async function inspect(viewport, role) {
     const jump=button(form,/1 possible match Compare/);
     assert.equal(await jump.count(),1);
     assert.equal(await button(form,/Claim on file Compare/).count(),1);
+    await button(form,/Claim on file Compare/).click();
+    assert(await matches.getByRole('heading').evaluate(el=>document.activeElement===el));
+    await button(matches,'Enter date for the draft incident').click();
+    assert(await field(form,'Incident date').evaluate(el=>document.activeElement===el));
+    assert.equal(await field(form,'Incident date').inputValue(),'','Date must come from the user');
     await field(form,'Incident date').fill('2023-06-22');
+    await button(form,'Review matches to continue').click();
+    assert(await matches.getByRole('heading').evaluate(el=>document.activeElement===el));
     await jump.first().click();
     assert(await matches.getByRole('heading').evaluate(el=>document.activeElement===el));
     assert((await matches.innerText()).includes('Dates differ'));
@@ -64,6 +98,10 @@ async function inspect(viewport, role) {
     assert.equal(await field(form,'Matter title').inputValue(),edited);
     await check.check();
     assert(await submit.isEnabled());
+    await field(form,'Incident date').fill('2023-06-23');
+    assert(!(await check.isChecked()),'Changing the date requires a fresh comparison');
+    assert(await submit.isDisabled());
+    await check.check();
     await field(form,'Claim number').fill('za510');
     assert(!(await check.isChecked()));
     assert((await matches.innerText()).includes('Archived'));
@@ -90,6 +128,10 @@ async function inspect(viewport, role) {
     assert.equal(row.projected_value,null);
     assert.equal(row.statute_date,null);
     assert.deepEqual(calls.filter(write).map(c=>c.table),['matters']);
+    const headerTask=button(p.locator('.workspace-header'),'New task');
+    const followButton=button(saved,'Set follow-up');
+    const colors=async control=>control.evaluate(el=>getComputedStyle(el).backgroundColor);
+    assert.notEqual(await colors(headerTask),await colors(followButton),'Keep the file-specific next step visually distinct');
     await shot('saved');
     await button(saved,'Set follow-up').click();
     const dialog=p.getByRole('dialog',{name:'New task'});

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { localDay } from '@/lib/calendar-day';
 import { intakeMatches } from '@/lib/intake-matches';
 import type { MatterIntake as IntakeInput } from '@/lib/intake-receipt';
@@ -45,8 +45,9 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
 });
 
-function MatchRow({ match, open, draftDate }: {
+function MatchRow({ match, open, draftDate, enterDate }: {
   draftDate: string;
+  enterDate: () => void;
   match: ReturnType<typeof intakeMatches>[number];
   open: IntakeProps['open'];
 }) {
@@ -66,24 +67,38 @@ function MatchRow({ match, open, draftDate }: {
     </div>
     <dl>
       <div><dt>Claim number</dt><dd><bdi>{matter.claimNumber?.trim() || 'Not recorded'}</bdi></dd></div>
-      <div className="intake-date-pair" data-different={differ}>
+      <div><dt>File status</dt><dd>{archived ? 'Archived' : status || 'Not recorded'}</dd></div>
+      <div>
         <dt>Crash on file</dt>
         <dd>{dated ? <time dateTime={day}>{dateFormat.format(new Date(day + 'T00:00:00Z'))}</time>
           : matter.incidentDate || 'Not recorded'}</dd>
+      </div>
+      <div className="intake-date-pair" data-different={differ}>
         <dt>Draft crash date</dt>
         <dd>{entered ? <time dateTime={draftDate}>{dateFormat.format(new Date(draftDate + 'T00:00:00Z'))}</time>
-          : 'Not entered'}</dd>
+          : <button type="button" className="intake-date-link" onClick={enterDate}
+            aria-label="Enter date for the draft incident">Enter date <span aria-hidden="true">↓</span></button>}</dd>
         {differ && <dd>Dates differ</dd>}
       </div>
-      <div><dt>File status</dt><dd>{archived ? 'Archived' : status || 'Not recorded'}</dd></div>
     </dl>
     <button type="button" onClick={() => open(matter.id)}
       aria-label={`Open ${matter.client} · ${matter.title}`}>Open</button>
   </li>;
 }
 
+// Keep keyboard and reading order identical to the visible layout. In a
+// phone call, put the assignee in the first screen even with a short viewport.
+const phoneMedia = '(max-width: 660px)';
+const isPhone = () => window.matchMedia(phoneMedia).matches;
+function watchWidth(changed: () => void) {
+  const media = window.matchMedia(phoneMedia);
+  media.addEventListener('change', changed);
+  return () => media.removeEventListener('change', changed);
+}
+
 export function MatterIntake({ value, change, matters, open, submit, saving, invalid, unconfirmed, contactPending, retry, discard }: IntakeProps) {
   const id = useId();
+  const phoneLayout = useSyncExternalStore(watchWidth, isPhone, () => false);
   const [attempted, setAttempted] = useState(false);
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [emailInvalid, setEmailInvalid] = useState(false);
@@ -111,6 +126,11 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
     if (contactPending) retryContact.current?.focus();
     else recovery.current?.focus();
   }, [contactPending, unconfirmed, saving]);
+
+  function compare() {
+    comparison.current?.focus({ preventScroll: true });
+    comparison.current?.scrollIntoView({ block: 'start' });
+  }
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -147,7 +167,7 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
         inputMode={key === 'projectedValue' ? 'decimal' : undefined}
         spellCheck={email || key === 'claimNumber' ? false : undefined}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error || hint ? control + '-hint' : undefined}
+        aria-describedby={error || hint || key === 'nextAction' ? control + '-hint' : undefined}
         onBlur={event => {
           if (key === 'clientPhone') setPhoneTouched(true);
           if (email) setEmailInvalid(event.currentTarget.validity.typeMismatch);
@@ -158,23 +178,29 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
           if (required || key === 'incidentDate' || key === 'claimNumber') setApproved(null);
           change({ ...value, [key]: event.target.value });
         }}/>
-      {showMatches && <button className="intake-review-jump" type="button"
-        onClick={() => {
-          comparison.current?.focus({preventScroll:true});
-          comparison.current?.scrollIntoView({block:'start'});
-        }}>
+      {showMatches && <button className="intake-review-jump" type="button" aria-controls={id + '-matches'} onClick={compare}>
         <span>{key === 'claimNumber' ? 'Claim on file' : matches.length + (matches.length === 1 ? ' possible match' : ' possible matches')}</span>
-        <span>Compare <span aria-hidden="true">↓</span></span>
+        <span>Compare <span aria-hidden="true">{key === 'claimNumber' ? '↑' : '↓'}</span></span>
       </button>}
-      {showMatches && key === 'client' && <p>Your draft stays in this tab. Return via Matters → Resume intake.</p>}
       {(error || hint) && <p id={control + '-hint'} role={error ? 'alert' : undefined}>{error || hint}</p>}
     </div>;
   }
 
+  const contact = <div key="contact" className="intake-contact" role="group" aria-label="Optional client contact" aria-describedby={id + '-contact-help'}>
+    {field('clientPhone', 'Client phone')}
+    {field('clientEmail', 'Client email')}
+    <p id={id + '-contact-help'}>Optional. Saves a shared contact. No message is sent.</p>
+  </div>;
+  const assignment = <div key="assignment" className="intake-step">
+    {field('nextAction', 'Next action')}
+    {field('owner', 'Owner')}
+    <p id={id + '-nextAction-hint'}>Note only. Choose Set follow-up after saving.</p>
+  </div>;
+
   return <form className="matter-intake" aria-labelledby={id + '-heading'} noValidate autoComplete="off" onSubmit={onSubmit}>
     <header>
       <h2 id={id + '-heading'}>New matter intake</h2>
-      <p>Leave unknown details blank.</p>
+      <p>Name and title are enough to start.</p>
     </header>
 
     {contactPending && (saving || !unconfirmed) ? <p className="intake-contact-saving" role="status">
@@ -199,13 +225,19 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
       <div className="intake-start">
         {field('client', 'Client name')}
         {field('title', 'Matter title')}
-        <div className="intake-contact" role="group" aria-label="Optional client contact" aria-describedby={id + '-contact-help'}>
-          {field('clientPhone', 'Client phone')}
-          {field('clientEmail', 'Client email')}
-          <p id={id + '-contact-help'}>Optional. Saving either field creates a shared client contact. No message is sent.</p>
-        </div>
-        {field('nextAction', 'Next action', 'This note creates no task. After saving, choose Set follow-up.')}
-        {field('owner', 'Owner')}
+        {!unconfirmed && matches.length > 0 && <fieldset id={id + '-matches'} className="intake-matches" disabled={saving}>
+          <legend className="sr-only">Review possible matches</legend>
+          <h3 ref={comparison} tabIndex={-1}>{matches.length === 1 ? 'Compare the existing file' : 'Compare the existing files'}</h3>
+          <p>Opening keeps your draft. Return via Matters → Resume intake.</p>
+          <ul>{matches.map(match => <MatchRow key={match.matter.id} match={match} open={open} draftDate={value.incidentDate}
+            enterDate={() => document.getElementById(id + '-incidentDate')?.focus()}/>)}</ul>
+          <label>
+            <input type="checkbox" checked={!reviewPending}
+              onChange={event => setApproved(event.target.checked ? reviewKey : null)}/>
+            I checked the matches and this is a separate matter.
+          </label>
+        </fieldset>}
+        {phoneLayout ? [assignment, contact] : [contact, assignment]}
       </div>
     </fieldset>
 
@@ -258,21 +290,11 @@ export function MatterIntake({ value, change, matters, open, submit, saving, inv
       </fieldset>
     </details>
 
-    {!unconfirmed && matches.length > 0 && <fieldset className="intake-matches" disabled={saving}>
-      <legend className="sr-only">Review possible matches</legend>
-      <h3 ref={comparison} tabIndex={-1}>{matches.length === 1 ? 'Compare the existing file' : 'Compare the existing files'}</h3>
-      <p>Opening a file keeps this draft. Return to Matters and choose Resume intake.</p>
-      <ul>{matches.map(match => <MatchRow key={match.matter.id} match={match} open={open} draftDate={value.incidentDate}/>)}</ul>
-      <label>
-        <input type="checkbox" checked={!reviewPending}
-          onChange={event => setApproved(event.target.checked ? reviewKey : null)}/>
-        I checked the matches and this is a separate matter.
-      </label>
-    </fieldset>}
-
     {!unconfirmed && !contactPending && <footer>
       <p role="status">{saving ? 'Saving matter…' : invalid ? 'Check the projected value in More details.'
-        : reviewPending ? 'Check the existing files before creating another matter.' : ''}</p>
+        : reviewPending ? <button type="button" className="intake-review-return" aria-controls={id + '-matches'} onClick={compare}>
+          Review matches to continue <span aria-hidden="true">↑</span>
+        </button> : ''}</p>
       <div>
         {hasIntakeChanges(value) && <button type="button" disabled={saving} onClick={discard}>Discard draft</button>}
         <button type="submit" disabled={saving || invalid || reviewPending}>Create Matter</button>

@@ -109,6 +109,12 @@
   .entry-gate p { font-size: 15px; }
   .entry-gate button { font-size: 15px; }
 }
+/* A wider fallback italic can reach the bright sun on tall phones. */
+@media (max-width: 660px) and (min-height: 661px) {
+  .entry-cover::after {
+    background: linear-gradient(111deg, #10213f 12%, #10213feb 36%, #10213faa 62%, transparent 76%);
+  }
+}
 @media (max-width: 660px) and (max-height: 660px) {
   .entry-cover { min-height: 140px; padding-block: 17px; }
   .entry-motto { font-size: 28px; margin-top: 13px; }
